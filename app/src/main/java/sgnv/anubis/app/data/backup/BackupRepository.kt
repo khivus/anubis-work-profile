@@ -27,7 +27,7 @@ class BackupRepository(
 ) {
     suspend fun export(appVersion: String): String {
         val groups = AppGroup.entries.associateWith { group ->
-            appRepository.getAppsByGroup(group).map { it.packageName }
+            appRepository.getAppsByGroup(group).map { it.key }
         }
 
         val prefs = AppSettings.prefs(context)
@@ -56,6 +56,9 @@ class BackupRepository(
             is ParseResult.Failure -> return Result.failure(IllegalArgumentException(parseResult.message))
         }
         val warnings = parseWarnings.toMutableList()
+        val canonicalGroups = try {
+            backup.groups.mapValues { (_, packages) -> packages.map { appRepository.canonicalKey(it) } }
+        } catch (e: Exception) { return Result.failure(IllegalArgumentException("Invalid profile identity in backup", e)) }
 
         // REPLACE wipes everything first so apps that moved out of any group in the
         // backup also disappear locally. MERGE keeps existing assignments and only
@@ -72,7 +75,7 @@ class BackupRepository(
         val additions = mutableMapOf<AppGroup, Int>().apply {
             AppGroup.entries.forEach { put(it, 0) }
         }
-        for ((group, packages) in backup.groups) {
+        for ((group, packages) in canonicalGroups) {
             for (pkg in packages) {
                 if (mode == ImportMode.MERGE && pkg in existingBeforeMerge) continue
                 appRepository.setAppGroup(pkg, group)

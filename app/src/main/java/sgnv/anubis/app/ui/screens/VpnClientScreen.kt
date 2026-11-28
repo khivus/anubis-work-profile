@@ -90,7 +90,7 @@ fun VpnClientScreen(
     val otherApps = remember(installedApps, normalizedQuery) {
         installedApps
             .asSequence()
-            .filter { !it.isSystem && !it.isDisabled }
+            .filter { !it.isSystem && !it.isDisabled && it.identity.userId == android.os.Process.myUid() / 100_000 }
             .filter { it.packageName !in knownPackages }
             .filter {
                 normalizedQuery.isBlank() ||

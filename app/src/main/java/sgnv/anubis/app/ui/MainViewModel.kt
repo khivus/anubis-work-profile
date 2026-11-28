@@ -164,6 +164,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         refreshVpnClients()
         loadSelectedClient()
         loadInstalledApps()
+        viewModelScope.launch { frozenVersion.collect { refreshInstalledAppsSync() } }
         loadGroupedApps()
         scheduleAutoFreeze()
         observeVpnState()
@@ -259,8 +260,8 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
             toggleAppFrozen(packageName)
             return
         }
-        val isLocalGroup = _localApps.value.any { it.packageName == packageName }
-            || _localAutoUnfreezeApps.value.any { it.packageName == packageName }
+        val isLocalGroup = _localApps.value.any { it.key == packageName }
+            || _localAutoUnfreezeApps.value.any { it.key == packageName }
         if (isLocalGroup) {
             _manualUnfreezeWarning.value = packageName
         } else {
@@ -278,7 +279,17 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         _manualUnfreezeWarning.value = null
     }
 
-    fun isAppFrozen(packageName: String): Boolean = shizukuManager.isAppFrozen(packageName)
+    fun appLabel(key: String): String = _installedApps.value.find { it.key == key }?.let {
+        "${it.label} · ${it.profileName}"
+    } ?: key
+    fun appIcon(key: String): android.graphics.drawable.Drawable {
+        val target = shizukuManager.profiles.identity(key)
+        val pm = getApplication<Application>().packageManager
+        val drawable = shizukuManager.profiles.application(target).loadIcon(pm)
+        return pm.getUserBadgedIcon(drawable, android.os.UserHandle.getUserHandleForUid(target.userId * 100_000))
+    }
+
+    fun isAppFrozen(packageName: String): Boolean = _installedApps.value.find { it.key == packageName }?.isDisabled ?: false
 
     fun removeFromGroup(packageName: String) {
         viewModelScope.launch {
@@ -293,7 +304,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         sm: ShortcutManager,
         packageName: String
     ): Icon {
-        val drawable = pm.getApplicationIcon(packageName)
+        val drawable = appIcon(packageName)
         val visibleSize = maxOf(sm.iconMaxWidth, sm.iconMaxHeight).coerceAtLeast(1)
 
         return if (drawable is AdaptiveIconDrawable) {
@@ -329,7 +340,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
 
             val group = repository.getAppGroup(packageName)
             val label = try {
-                pm.getApplicationInfo(packageName, 0).loadLabel(pm).toString()
+                appLabel(packageName)
             } catch (e: Exception) { packageName }
 
             val icon = try {
@@ -374,7 +385,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
 
     /** Synchronous lookup against the in-memory installed-apps cache. */
     fun getAppGroup(packageName: String): AppGroup? =
-        _installedApps.value.find { it.packageName == packageName }?.group
+        _installedApps.value.find { it.key == packageName }?.group
 
     /** Directly assign an apps to a specific group (used by the Home-screen inline add picker). */
     suspend fun setAppsGroup(
@@ -398,21 +409,26 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         }
     }
 
+    private val _recoveryError = MutableStateFlow<String?>(null)
+    val recoveryError: StateFlow<String?> = _recoveryError
+
     fun unfreezeAllAndClear() {
+        _recoveryError.value = null
         if (!ensureShizukuReadyForAction()) return
         viewModelScope.launch {
-            val allManaged = repository.getAllManagedPackages()
+            val allManaged = (repository.getAllManagedPackages() + shizukuManager.ownedFrozenKeys()).distinct()
             var unfrozenCount = 0
             for (pkg in allManaged) {
-                if (shizukuManager.isAppFrozen(pkg)) {
+                if (pkg in shizukuManager.ownedFrozenKeys()) {
                     val result = shizukuManager.unfreezeApp(pkg)
                     if (result.isFailure) {
+                        _recoveryError.value = "$pkg: ${result.exceptionOrNull()?.cause?.message ?: result.exceptionOrNull()?.message}"
                         AppLogger.e(TAG, "unfreezeAllAndClear.unfreezeApp failed for package=$pkg", result.exceptionOrNull())
                     } else {
                         unfrozenCount++
                     }
                 }
-                repository.removeApp(pkg)
+                if (pkg !in shizukuManager.ownedFrozenKeys()) repository.removeApp(pkg)
             }
             loadInstalledApps()
             loadGroupedApps()
@@ -425,14 +441,16 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
      *  Useful for quick package updates or one-off use of a VPN_ONLY app without VPN —
      *  the next VPN state transition reapplies group rules. */
     fun unfreezeAllKeepGroups() {
+        _recoveryError.value = null
         if (!ensureShizukuReadyForAction()) return
         viewModelScope.launch {
-            val allManaged = repository.getAllManagedPackages()
+            val allManaged = (repository.getAllManagedPackages() + shizukuManager.ownedFrozenKeys()).distinct()
             var unfrozenCount = 0
             for (pkg in allManaged) {
-                if (shizukuManager.isAppFrozen(pkg)) {
+                if (pkg in shizukuManager.ownedFrozenKeys()) {
                     val result = shizukuManager.unfreezeApp(pkg)
                     if (result.isFailure) {
+                        _recoveryError.value = "$pkg: ${result.exceptionOrNull()?.cause?.message ?: result.exceptionOrNull()?.message}"
                         AppLogger.e(TAG, "unfreezeAllKeepGroups.unfreezeApp failed for package=$pkg", result.exceptionOrNull())
                     } else {
                         unfrozenCount++
@@ -446,21 +464,17 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         }
     }
 
-    /** Emergency: scan PM for all user-disabled apps and unfreeze them.
-     *  Covers the case when Anubis was reinstalled and DB is empty but apps are still frozen. */
+    /** Restore the ownership journal, including entries no longer assigned to a group. */
     fun unfreezeAllUserDisabled() {
+        _recoveryError.value = null
         if (!ensureShizukuReadyForAction()) return
         viewModelScope.launch {
-            val pm = getApplication<Application>().packageManager
-            val disabled = withContext(Dispatchers.IO) {
-                pm.getInstalledApplications(PackageManager.MATCH_DISABLED_COMPONENTS)
-                    .filter { !it.enabled && (it.flags and ApplicationInfo.FLAG_SYSTEM) == 0 }
-                    .map { it.packageName }
-            }
+            val disabled = shizukuManager.ownedFrozenKeys()
             var unfrozenCount = 0
             for (pkg in disabled) {
                 val result = shizukuManager.unfreezeApp(pkg)
                 if (result.isFailure) {
+                        _recoveryError.value = "$pkg: ${result.exceptionOrNull()?.cause?.message ?: result.exceptionOrNull()?.message}"
                     AppLogger.e(TAG, "unfreezeAllUserDisabled.unfreezeApp failed for package=$pkg", result.exceptionOrNull())
                 } else {
                     unfrozenCount++
@@ -468,7 +482,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
             }
             // Also clear DB so orchestrator state stays consistent
             for (pkg in repository.getAllManagedPackages()) {
-                repository.removeApp(pkg)
+                if (pkg !in shizukuManager.ownedFrozenKeys()) repository.removeApp(pkg)
             }
             loadInstalledApps()
             loadGroupedApps()
@@ -602,6 +616,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         refreshVpnClients()
         viewModelScope.launch { vpnClientManager.detectActiveVpnClient() }
         loadInstalledApps()
+
         loadGroupedApps()
         scheduleAutoFreeze()
     }
@@ -797,4 +812,3 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         }
     }
 }
-

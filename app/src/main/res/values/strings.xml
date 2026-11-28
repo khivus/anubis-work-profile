@@ -117,13 +117,13 @@
     <string name="recovery_unfreeze_keep_groups_completed">Разморожено приложений: %1$d. Группы сохранены.</string>
 
     <string name="recovery_emergency_title">Аварийная разморозка</string>
-    <string name="recovery_emergency_description">Найти и разморозить ВСЕ отключённые пользовательские приложения. Нужно, если вы переустанавливали Anubis и данные о группах утеряны. Внимание: разморозит и те приложения, которые вы отключали вручную через настройки Android.</string>
-    <string name="recovery_unfreeze_all_disabled_button">Разморозить все отключённые</string>
+    <string name="recovery_emergency_description">Восстановить приложения, отключённые Anubis, в их исходных профилях. Приложения, отключённые другими средствами, не затрагиваются. После переустановки без данных журнал восстановления недоступен.</string>
+    <string name="recovery_unfreeze_all_disabled_button">Восстановить журнал Anubis</string>
     <string name="recovery_reset_dialog_title">Сбросить Anubis?</string>
     <string name="recovery_reset_dialog_text">Все приложения в группах будут разморожены, группы очищены. Anubis перестанет чем-либо управлять до повторной настройки.</string>
     <string name="recovery_reset_confirm">Сбросить</string>
-    <string name="recovery_unfreeze_disabled_dialog_title">Разморозить все отключённые?</string>
-    <string name="recovery_unfreeze_disabled_dialog_text">Anubis найдёт все отключённые пользовательские приложения на устройстве и разморозит их через Shizuku. Это коснётся и тех приложений, которые вы отключали вручную через настройки Android.\n\nСистемные приложения не затрагиваются.</string>
+    <string name="recovery_unfreeze_disabled_dialog_title">Восстановить приложения Anubis?</string>
+    <string name="recovery_unfreeze_disabled_dialog_text">Anubis восстановит только приложения из своего журнала заморозки в исходных профилях. Недоступные профили останутся в журнале для повторной попытки.</string>
     <string name="recovery_unfreeze_all_confirm">Разморозить всё</string>
     <string name="settings_recovery_description">Разморозить приложения, очистить группы</string>
     <string name="settings_shizuku_status_label">Статус</string>
@@ -134,4 +134,10 @@
     <string name="settings_shizuku_value_no_permission">Нет разрешения</string>
     <string name="settings_shizuku_value_not_running">Не запущен</string>
     <string name="settings_shizuku_value_not_installed">Не установлен</string>
+    <string name="profiles_all">Все профили</string>
+    <string name="apps_all">Все</string>
+    <string name="profile_shell_restricted">Доступ Shizuku запрещён владельцем профиля</string>
+    <string name="profile_removed_error">Профиль удалён или заменён: %1$d/%2$d</string>
+    <string name="profile_unavailable_error">Профиль %1$s недоступен (%2$s). Разблокируйте или возобновите его в настройках Android.</string>
+    <string name="profile_shell_access_error">Профиль %1$s (%2$d) запрещает доступ Shizuku (no_debugging_features). Владелец профиля должен разрешить отладку; Anubis не меняет эту политику.</string>
 </resources>

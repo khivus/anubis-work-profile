@@ -12,7 +12,7 @@ object FreezeSafetyPolicy {
         .mapTo(mutableSetOf()) { it.packageName }
 
     fun isProtected(packageName: String): Boolean =
-        NeverRestrictApps.isNeverRestrict(packageName) || packageName in vpnClientPackages
+        NeverRestrictApps.isNeverRestrict(packageName.substringAfterLast(':')) || packageName.substringAfterLast(':') in vpnClientPackages
 
     fun findProtected(packageNames: Collection<String>): List<String> =
         packageNames

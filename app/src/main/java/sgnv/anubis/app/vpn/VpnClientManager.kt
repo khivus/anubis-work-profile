@@ -131,6 +131,10 @@ class VpnClientManager(
     }
 
     suspend fun launchApp(packageName: String) {
+        if (':' in packageName) {
+            shizukuManager.profiles.launch(shizukuManager.profiles.identity(packageName))
+            return
+        }
         // After unfreezeApp the binder call returns immediately, but PackageManager's
         // launcher-intent cache lags briefly — getLaunchIntentForPackage returns null
         // for ~100–300 ms while PM rebuilds. Without polling, the first tap on a

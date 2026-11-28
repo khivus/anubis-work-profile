@@ -3,93 +3,88 @@ package sgnv.anubis.app.data.repository
 import android.content.Context
 import android.content.pm.ApplicationInfo
 import android.content.pm.PackageManager
-import sgnv.anubis.app.data.DefaultRestrictedApps
-import sgnv.anubis.app.data.db.ManagedAppDao
-import sgnv.anubis.app.data.model.AppGroup
-import sgnv.anubis.app.data.model.InstalledAppInfo
-import sgnv.anubis.app.data.model.ManagedApp
-import sgnv.anubis.app.policy.FreezeSafetyPolicy
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
+import sgnv.anubis.app.AnubisApp
+import sgnv.anubis.app.data.DefaultRestrictedApps
+import sgnv.anubis.app.data.db.ManagedAppDao
+import sgnv.anubis.app.data.model.*
+import sgnv.anubis.app.policy.FreezeSafetyPolicy
 
-class AppRepository(
-    private val dao: ManagedAppDao,
-    private val context: Context
-) {
-    suspend fun getPackagesByGroup(group: AppGroup): Set<String> =
-        dao.getPackageNamesByGroup(group).toSet()
-
-    suspend fun getAllManagedPackages(): List<String> =
-        AppGroup.entries.flatMap { getPackagesByGroup(it) }.distinct()
-
-    suspend fun getAppsByGroup(group: AppGroup): List<ManagedApp> =
-        dao.getByGroup(group)
-
-    suspend fun getAppGroup(packageName: String): AppGroup? =
-        dao.get(packageName)?.group
-
+class AppRepository(private val dao: ManagedAppDao, private val context: Context) {
+    val profileSnapshot = kotlinx.coroutines.flow.MutableStateFlow<List<AndroidProfile>>(emptyList())
+    val discoveryError = kotlinx.coroutines.flow.MutableStateFlow<String?>(null)
+    private val shizuku get() = (context.applicationContext as AnubisApp).shizukuManager
+    private val access get() = shizuku.profiles
+    fun canonicalKey(key: String): String = target(key).key
+    private fun target(key: String) = access.identity(key)
+    suspend fun getPackagesByGroup(group: AppGroup): Set<String> = dao.getByGroup(group).map { it.key }.toSet()
+    suspend fun getAllManagedPackages(): List<String> = dao.getAll().map { it.key }
+    suspend fun getAppsByGroup(group: AppGroup): List<ManagedApp> = dao.getByGroup(group)
+    suspend fun getAppGroup(packageName: String): AppGroup? {
+        val id = target(packageName)
+        return dao.get(id.packageName, id.userId, id.serial)?.group
+    }
     suspend fun setAppGroup(packageName: String, group: AppGroup) {
-        dao.insert(ManagedApp(packageName, group))
+        val id = target(packageName)
+        dao.insert(ManagedApp(id.packageName, group, id.userId, id.serial))
     }
-
     suspend fun removeApp(packageName: String) {
-        dao.delete(packageName)
+        val id = target(packageName)
+        dao.delete(id.packageName, id.userId, id.serial)
     }
-
-    /** Cycle through groups: none → LOCAL → LOCAL_AUTO_UNFREEZE → VPN_ONLY → LAUNCH_VPN → none */
     suspend fun cycleGroup(packageName: String) {
-        val current = dao.get(packageName)
-        when (current?.group) {
-            null -> dao.insert(ManagedApp(packageName, AppGroup.LOCAL))
-            AppGroup.LOCAL -> dao.insert(ManagedApp(packageName, AppGroup.LOCAL_AUTO_UNFREEZE))
-            AppGroup.LOCAL_AUTO_UNFREEZE -> dao.insert(ManagedApp(packageName, AppGroup.VPN_ONLY))
-            AppGroup.VPN_ONLY -> dao.insert(ManagedApp(packageName, AppGroup.LAUNCH_VPN))
-            AppGroup.LAUNCH_VPN -> dao.delete(packageName)
+        val group = getAppGroup(packageName)
+        val next = when (group) {
+            null -> AppGroup.LOCAL
+            AppGroup.LOCAL -> AppGroup.LOCAL_AUTO_UNFREEZE
+            AppGroup.LOCAL_AUTO_UNFREEZE -> AppGroup.VPN_ONLY
+            AppGroup.VPN_ONLY -> AppGroup.LAUNCH_VPN
+            AppGroup.LAUNCH_VPN -> null
         }
+        if (next == null) removeApp(packageName) else setAppGroup(packageName, next)
     }
-
     suspend fun autoSelectRestricted(): Int {
-        val installed = getInstalledPackageNames()
-        val toSelect = installed
-            .filter { DefaultRestrictedApps.isKnownRestricted(it) }
-            .filter { !FreezeSafetyPolicy.isProtected(it) }
-            .map { ManagedApp(it, AppGroup.LOCAL) }
-        dao.insertAll(toSelect)
-        return toSelect.size
+        // Preserve historical scope: never copy automatic selections to other profiles.
+        val candidates = getInstalledApps().filter {
+            it.identity.userId == access.ownUserId && DefaultRestrictedApps.isKnownRestricted(it.packageName) &&
+                !it.isSystem && !FreezeSafetyPolicy.isProtected(it.packageName) && it.group == null
+        }
+        candidates.forEach { setAppGroup(it.key, AppGroup.LOCAL) }
+        return candidates.size
     }
-
     suspend fun getInstalledApps(): List<InstalledAppInfo> = withContext(Dispatchers.IO) {
+        discoveryError.value = null
+        val managed = dao.getAll().associateBy { it.key }
         val pm = context.packageManager
-        val apps = pm.getInstalledApplications(
-            PackageManager.GET_META_DATA or PackageManager.MATCH_DISABLED_COMPONENTS
-        )
-
-        // Single batch read instead of N point queries — meaningful for users with
-        // many installed apps. Independent of the startup-splash logic.
-        val managedByPackage = dao.getAll().associateBy { it.packageName }
-
-        apps.map { appInfo ->
-            val label = try {
-                appInfo.loadLabel(pm).toString()
-            } catch (e: Exception) {
-                appInfo.packageName
+        val result = mutableListOf<InstalledAppInfo>()
+        val profiles = if (shizuku.isAvailable() && shizuku.hasPermission()) {
+            try { access.profiles() } catch (e: Exception) {
+                discoveryError.value = e.cause?.message ?: e.message
+                emptyList()
             }
-            val isSystem = (appInfo.flags and ApplicationInfo.FLAG_SYSTEM) != 0
-            val managed = managedByPackage[appInfo.packageName]
-            InstalledAppInfo(
-                packageName = appInfo.packageName,
-                label = label,
-                isSystem = isSystem,
-                group = managed?.group,
-                isDisabled = !appInfo.enabled
-            )
-        }.sortedBy { it.label.lowercase() }
-    }
-
-    private suspend fun getInstalledPackageNames(): Set<String> = withContext(Dispatchers.IO) {
-        context.packageManager
-            .getInstalledApplications(PackageManager.MATCH_DISABLED_COMPONENTS)
-            .map { it.packageName }
-            .toSet()
+        } else {
+            val own = access.ownIdentity(context.packageName)
+            listOf(AndroidProfile(own.userId, own.serial, "User ${own.userId}", "", ProfileState.ACTIVE))
+        }
+        profileSnapshot.value = profiles
+        profiles.forEach { profile ->
+            val applications = try {
+                if (shizuku.isAvailable() && shizuku.hasPermission()) access.applications(profile)
+                else pm.getInstalledApplications(PackageManager.MATCH_DISABLED_COMPONENTS)
+            } catch (e: Exception) {
+                sgnv.anubis.app.util.AppLogger.e("Profiles", "Cannot query profile ${profile.userId}", e)
+                discoveryError.value = "${profile.name}: ${e.cause?.message ?: e.message}"
+                emptyList()
+            }
+            applications.forEach { info ->
+                val id = AppIdentity(info.packageName, profile.userId, profile.serial)
+                result += InstalledAppInfo(info.packageName,
+                    runCatching { info.loadLabel(pm).toString() }.getOrDefault(info.packageName),
+                    info.flags and ApplicationInfo.FLAG_SYSTEM != 0, managed[id.key]?.group,
+                    !info.enabled, id, "${profile.name} · ${profile.userId}")
+            }
+        }
+        result.sortedWith(compareBy({ it.label.lowercase() }, { it.identity.userId }))
     }
 }

@@ -19,8 +19,8 @@ interface ManagedAppDao {
     @Query("SELECT packageName FROM managed_apps WHERE `group` = :group")
     suspend fun getPackageNamesByGroup(group: AppGroup): List<String>
 
-    @Query("SELECT * FROM managed_apps WHERE packageName = :packageName")
-    suspend fun get(packageName: String): ManagedApp?
+    @Query("SELECT * FROM managed_apps WHERE packageName = :packageName AND userId = :userId AND userSerial = :serial")
+    suspend fun get(packageName: String, userId: Int, serial: Long): ManagedApp?
 
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun insert(app: ManagedApp)
@@ -28,6 +28,6 @@ interface ManagedAppDao {
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun insertAll(apps: List<ManagedApp>)
 
-    @Query("DELETE FROM managed_apps WHERE packageName = :packageName")
-    suspend fun delete(packageName: String)
+    @Query("DELETE FROM managed_apps WHERE packageName = :packageName AND userId = :userId AND userSerial = :serial")
+    suspend fun delete(packageName: String, userId: Int, serial: Long)
 }

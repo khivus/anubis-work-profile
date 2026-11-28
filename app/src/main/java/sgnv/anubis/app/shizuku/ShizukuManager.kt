@@ -19,7 +19,10 @@ import rikka.shizuku.Shizuku
 import rikka.shizuku.ShizukuBinderWrapper
 import rikka.shizuku.SystemServiceHelper
 
-class ShizukuManager(private val packageManager: PackageManager) {
+class ShizukuManager(private val context: Context) {
+    private val packageManager = context.packageManager
+    val profiles = ProfileAccess(context, this)
+    private val frozen = context.getSharedPreferences("anubis_frozen_ownership", Context.MODE_PRIVATE)
 
     @Volatile
     private var userService: IUserService? = null
@@ -64,7 +67,7 @@ class ShizukuManager(private val packageManager: PackageManager) {
         }
 
     fun startListening() {
-        Shizuku.addBinderReceivedListener(binderReceivedListener)
+        Shizuku.addBinderReceivedListenerSticky(binderReceivedListener)
         Shizuku.addBinderDeadListener(binderDeadListener)
         Shizuku.addRequestPermissionResultListener(permissionResultListener)
         refreshStatus()
@@ -118,7 +121,7 @@ class ShizukuManager(private val packageManager: PackageManager) {
 
     private val serviceArgs = Shizuku.UserServiceArgs(
         ComponentName(
-            "sgnv.anubis.app",
+            context.packageName,
             UserService::class.java.name
         )
     )
@@ -172,7 +175,13 @@ class ShizukuManager(private val packageManager: PackageManager) {
      */
     suspend fun forceStopApp(packageName: String): Result<Unit> =
         withTimeoutOrNull(BINDER_OP_TIMEOUT_MS) {
-            withContext(Dispatchers.IO) { forceStopInternal(packageName) }
+            withContext(Dispatchers.IO) {
+                runCatching {
+                    val target = profiles.identity(packageName)
+                    profiles.validate(target)
+                    forceStopInternal(target.packageName, target.userId).getOrThrow()
+                }
+            }
         } ?: Result.failure(RuntimeException("forceStopApp timed out: $packageName"))
 
     /**
@@ -186,43 +195,57 @@ class ShizukuManager(private val packageManager: PackageManager) {
      * either times out or returns success without effect. Binder IPC is preserved by OEMs
      * (required for OS function), so direct Binder calls work where shell does not.
      */
-    suspend fun freezeApp(packageName: String): Result<Unit> =
-        withTimeoutOrNull(BINDER_OP_TIMEOUT_MS) {
-            withContext(Dispatchers.IO) {
-                forceStopInternal(packageName)
-                setAppEnabledState(packageName, enabled = false)
+    suspend fun freezeApp(packageName: String, allowIdleVpnClient: Boolean = false): Result<Unit> = withContext(Dispatchers.IO) {
+        runCatching {
+            synchronized(frozen) {
+                val target = profiles.identity(packageName)
+                profiles.validate(target)
+                profiles.ensureSafeToFreeze(target, allowIdleVpnClient)
+                val oldState = profiles.enabledState(target)
+                // Never claim ownership of a disable performed by another manager.
+                if (!profiles.application(target).enabled) return@synchronized
+                // Journal before mutation so process death cannot lose recovery identity.
+                check(frozen.edit().putInt(target.key, oldState).commit()) { "Cannot persist recovery journal" }
+                forceStopInternal(target.packageName, target.userId).getOrThrow()
+                profiles.setEnabled(target, PackageManager.COMPONENT_ENABLED_STATE_DISABLED_USER)
             }
-        } ?: Result.failure(RuntimeException("freezeApp timed out: $packageName"))
-
-    /**
-     * Unfreezes a package by setting `COMPONENT_ENABLED_STATE_ENABLED` via the same
-     * binder path as `freezeApp`.
-     */
-    suspend fun unfreezeApp(packageName: String): Result<Unit> =
-        withTimeoutOrNull(BINDER_OP_TIMEOUT_MS) {
-            withContext(Dispatchers.IO) {
-                setAppEnabledState(packageName, enabled = true)
-            }
-        } ?: Result.failure(RuntimeException("unfreezeApp timed out: $packageName"))
-
-    fun isAppFrozen(packageName: String): Boolean {
-        return try {
-            val info = packageManager.getApplicationInfo(packageName, 0)
-            !info.enabled
-        } catch (e: PackageManager.NameNotFoundException) {
-            false
         }
     }
 
-    fun isAppInstalled(packageName: String): Boolean {
-        return try {
-            packageManager.getApplicationInfo(packageName, 0)
-            true
-        } catch (e: PackageManager.NameNotFoundException) {
-            false
+    suspend fun unfreezeApp(packageName: String): Result<Unit> = withContext(Dispatchers.IO) {
+        runCatching {
+            synchronized(frozen) {
+                val target = profiles.identity(packageName)
+                profiles.validate(target, requireActive = false)
+                if (profiles.application(target).enabled) {
+                    check(frozen.edit().remove(target.key).commit()) { "Cannot update recovery journal" }
+                    return@synchronized
+                }
+                profiles.validate(target)
+                if (!frozen.contains(target.key)) {
+                    check(profiles.application(target).enabled) { "Application was disabled outside Anubis; restore it in its profile manager" }
+                    return@synchronized
+                }
+                val state = profiles.enabledState(target)
+                // A different disabling mode belongs to another manager; don't override it.
+                check(state == PackageManager.COMPONENT_ENABLED_STATE_DISABLED_USER || profiles.application(target).enabled) {
+                    "Application state was changed outside Anubis"
+                }
+                if (!profiles.application(target).enabled) profiles.setEnabled(target, frozen.getInt(target.key, 0))
+                check(frozen.edit().remove(target.key).commit()) { "Cannot update recovery journal" }
+            }
         }
     }
 
+    fun ownedFrozenKeys(): Set<String> = frozen.all.keys.toSet()
+
+    fun isAppFrozen(packageName: String): Boolean = runCatching {
+        !profiles.application(profiles.identity(packageName)).enabled
+    }.getOrDefault(false)
+
+    fun isAppInstalled(packageName: String): Boolean = runCatching {
+        profiles.application(profiles.identity(packageName)); true
+    }.getOrDefault(false)
     /**
      * Run a shell command and return its stdout output.
      */
@@ -261,36 +284,17 @@ class ShizukuManager(private val packageManager: PackageManager) {
      * caller UID to shell/root) and returns the AIDL interface via its `$Stub.asInterface`.
      * Works for any `android.os.IInterface` whose `Stub.asInterface(IBinder)` static exists.
      */
-    private fun asInterface(className: String, serviceName: String): Any {
+    internal fun asInterface(className: String, serviceName: String): Any {
         val binder = SystemServiceHelper.getSystemService(serviceName)
         val wrapped = ShizukuBinderWrapper(binder)
         val stubClass = Class.forName("$className\$Stub")
         return HiddenApiBypass.invoke(stubClass, null, "asInterface", wrapped)
     }
 
-    private fun setAppEnabledState(packageName: String, enabled: Boolean): Result<Unit> =
-        runCatching {
-            val pm = asInterface("android.content.pm.IPackageManager", "package")
-            val newState = if (enabled) {
-                PackageManager.COMPONENT_ENABLED_STATE_ENABLED
-            } else {
-                PackageManager.COMPONENT_ENABLED_STATE_DISABLED_USER
-            }
-            // setApplicationEnabledSetting(String pkg, int newState, int flags, int userId, String callingPackage)
-            pm::class.java.getMethod(
-                "setApplicationEnabledSetting",
-                String::class.java,
-                Int::class.java,
-                Int::class.java,
-                Int::class.java,
-                String::class.java
-            ).invoke(pm, packageName, newState, 0, currentUserId, CALLER_PACKAGE)
-        }
-
-    private fun forceStopInternal(packageName: String): Result<Unit> = runCatching {
+    private fun forceStopInternal(packageName: String, userId: Int = currentUserId): Result<Unit> = runCatching {
         val am = asInterface("android.app.IActivityManager", Context.ACTIVITY_SERVICE)
         HiddenApiBypass.invoke(
-            am::class.java, am, "forceStopPackage", packageName, currentUserId
+            am::class.java, am, "forceStopPackage", packageName, userId
         )
     }
 

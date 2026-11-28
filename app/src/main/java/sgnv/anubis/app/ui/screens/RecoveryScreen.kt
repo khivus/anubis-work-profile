@@ -104,6 +104,8 @@ fun RecoveryScreen(
 
         Spacer(Modifier.height(8.dp))
 
+        val recoveryError by viewModel.recoveryError.collectAsState()
+        recoveryError?.let { Text(it, color = MaterialTheme.colorScheme.error) }
         Text(
             stringResource(R.string.recovery_title),
             style = MaterialTheme.typography.headlineSmall,

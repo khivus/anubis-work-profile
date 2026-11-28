@@ -24,7 +24,7 @@ class AppGroupConverter {
     }
 }
 
-@Database(entities = [ManagedApp::class], version = 3, exportSchema = false)
+@Database(entities = [ManagedApp::class], version = 4, exportSchema = false)
 @TypeConverters(AppGroupConverter::class)
 abstract class AppDatabase : RoomDatabase() {
 
@@ -34,6 +34,16 @@ abstract class AppDatabase : RoomDatabase() {
         @Volatile
         private var INSTANCE: AppDatabase? = null
 
+        fun profileMigration(userId: Int, serial: Long) = object : androidx.room.migration.Migration(3, 4) {
+            override fun migrate(db: androidx.sqlite.db.SupportSQLiteDatabase) {
+                check(userId >= 0 && serial >= 0) { "Cannot migrate without current user identity" }
+                db.execSQL("CREATE TABLE managed_apps_v4 (packageName TEXT NOT NULL, `group` TEXT NOT NULL, userId INTEGER NOT NULL, userSerial INTEGER NOT NULL, PRIMARY KEY(packageName, userId, userSerial))")
+                db.execSQL("INSERT INTO managed_apps_v4 SELECT packageName, `group`, $userId, $serial FROM managed_apps")
+                db.execSQL("DROP TABLE managed_apps")
+                db.execSQL("ALTER TABLE managed_apps_v4 RENAME TO managed_apps")
+            }
+        }
+
         fun getInstance(context: Context): AppDatabase {
             return INSTANCE ?: synchronized(this) {
                 INSTANCE ?: Room.databaseBuilder(
@@ -41,7 +51,11 @@ abstract class AppDatabase : RoomDatabase() {
                     AppDatabase::class.java,
                     "vpn_stealth.db"
                 )
-                    .fallbackToDestructiveMigration()
+                    .addMigrations(profileMigration(
+                        android.os.Process.myUid() / 100_000,
+                        context.getSystemService(android.os.UserManager::class.java)
+                            .getSerialNumberForUser(android.os.Process.myUserHandle())
+                    ))
                     .build()
                     .also { INSTANCE = it }
             }

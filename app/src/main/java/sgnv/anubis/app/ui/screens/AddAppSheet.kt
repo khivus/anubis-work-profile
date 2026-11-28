@@ -155,11 +155,11 @@ fun AddAppSheet(
                         )
                     }
                 }
-                items(filtered, key = { it.packageName }) { app ->
-                    val isSelected = app.packageName in selectedPackages
-                    val iconBitmap = remember(app.packageName) {
+                items(filtered, key = { it.key }) { app ->
+                    val isSelected = app.key in selectedPackages
+                    val iconBitmap = remember(app.key) {
                         runCatching {
-                            pm.getApplicationIcon(app.packageName).renderToImageBitmap()
+                            viewModel.appIcon(app.key).renderToImageBitmap()
                         }.getOrNull()
                     }
                     Row(
@@ -167,9 +167,9 @@ fun AddAppSheet(
                             .fillMaxWidth()
                             .clickable {
                                 selectedPackages = if (isSelected) {
-                                    selectedPackages - app.packageName
+                                    selectedPackages - app.key
                                 } else {
-                                    selectedPackages + app.packageName
+                                    selectedPackages + app.key
                                 }
                             }
                             .padding(vertical = 8.dp),
@@ -186,7 +186,7 @@ fun AddAppSheet(
                         Column(modifier = Modifier.weight(1f)) {
                             Text(app.label, style = MaterialTheme.typography.bodyMedium)
                             Text(
-                                app.packageName,
+                                "${app.packageName} · ${app.profileName}",
                                 style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
@@ -215,9 +215,9 @@ fun AddAppSheet(
                             checked = isSelected,
                             onCheckedChange = { checked ->
                                 selectedPackages = if (checked) {
-                                    selectedPackages + app.packageName
+                                    selectedPackages + app.key
                                 } else {
-                                    selectedPackages - app.packageName
+                                    selectedPackages - app.key
                                 }
                             }
                         )

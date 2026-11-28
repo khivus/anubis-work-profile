@@ -32,7 +32,7 @@ sealed class ParseResult {
 }
 
 object AppConfigBackupSerializer {
-    const val CURRENT_VERSION = 1
+    const val CURRENT_VERSION = 2
 
     private const val KEY_VERSION = "version"
     private const val KEY_EXPORTED_AT = "exportedAt"

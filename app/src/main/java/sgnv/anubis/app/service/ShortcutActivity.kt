@@ -55,12 +55,7 @@ class ShortcutActivity : ComponentActivity() {
             shizukuManager.awaitUserService()
 
             // MATCH_DISABLED_COMPONENTS so we still recognize apps frozen by Anubis itself.
-            val isInstalled = try {
-                packageManager.getApplicationInfo(packageName, PackageManager.MATCH_DISABLED_COMPONENTS)
-                true
-            } catch (e: PackageManager.NameNotFoundException) {
-                false
-            }
+            val isInstalled = shizukuManager.isAppInstalled(packageName)
             if (!isInstalled) {
                 Toast.makeText(
                     this@ShortcutActivity,
@@ -79,7 +74,7 @@ class ShortcutActivity : ComponentActivity() {
             val managedGroup = repository.getAppGroup(packageName)
             val group = when {
                 managedGroup != null -> managedGroup
-                isUrlLaunch -> {
+                isUrlLaunch || ':' in packageName -> {
                     Toast.makeText(
                         this@ShortcutActivity,
                         getString(R.string.shortcut_app_not_managed, packageName),
@@ -111,6 +106,7 @@ class ShortcutActivity : ComponentActivity() {
                 }
             }
 
+            orchestrator.lastError.value?.let { Toast.makeText(this@ShortcutActivity, it, Toast.LENGTH_LONG).show() }
             finish()
         }
     }

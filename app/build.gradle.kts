@@ -18,6 +18,7 @@ android {
 
     defaultConfig {
         applicationId = "sgnv.anubis.app"
+        testInstrumentationRunner = "sgnv.anubis.app.ProfileIntegration"
         minSdk = 29
         targetSdk = 34
         versionCode = 11
@@ -49,6 +50,7 @@ android {
     }
 
     buildTypes {
+        debug { applicationIdSuffix = ".workprofile" }
         release {
             isMinifyEnabled = true
             signingConfig = signingConfigs.getByName("release")
@@ -106,6 +108,7 @@ androidComponents {
 }
 
 dependencies {
+    testImplementation("junit:junit:4.13.2")
     // Compose BOM
     val composeBom = platform("androidx.compose:compose-bom:2024.05.00")
     implementation(composeBom)

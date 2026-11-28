@@ -5,5 +5,7 @@ data class InstalledAppInfo(
     val label: String,
     val isSystem: Boolean,
     val group: AppGroup? = null,
-    val isDisabled: Boolean = false
-)
+    val isDisabled: Boolean = false,
+    val identity: AppIdentity,
+    val profileName: String
+) { val key: String get() = identity.key }

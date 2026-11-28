@@ -83,6 +83,9 @@ private enum class SortBy(@StringRes val labelRes: Int) {
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun AppListScreen(viewModel: MainViewModel, modifier: Modifier = Modifier) {
+    val repository = (LocalContext.current.applicationContext as sgnv.anubis.app.AnubisApp).appRepository
+    val profiles by repository.profileSnapshot.collectAsState()
+    val profileError by repository.discoveryError.collectAsState()
     val allApps by viewModel.installedApps.collectAsState()
     // Observing this triggers recomposition when any app is frozen/unfrozen externally
     // (e.g. via the Home screen context menu). Without this, app.isDisabled stays stale
@@ -90,6 +93,8 @@ fun AppListScreen(viewModel: MainViewModel, modifier: Modifier = Modifier) {
     val frozenVersion by viewModel.frozenVersion.collectAsState()
     val context = LocalContext.current
     val prefs = remember { context.getSharedPreferences("settings", Context.MODE_PRIVATE) }
+    var profileId by rememberSaveable { mutableStateOf<Int?>(null) }
+    var profileMenu by remember { mutableStateOf(false) }
     var selectedTab by rememberSaveable { mutableIntStateOf(0) }
     var searchActive by rememberSaveable { mutableStateOf(false) }
     var searchQuery by rememberSaveable { mutableStateOf("") }
@@ -109,7 +114,7 @@ fun AppListScreen(viewModel: MainViewModel, modifier: Modifier = Modifier) {
 
     val userApps = allApps.filter { !it.isSystem }
     val systemApps = allApps.filter { it.isSystem }
-    val currentList = if (selectedTab == 0) userApps else systemApps
+    val currentList = (when (selectedTab) { 0 -> userApps; 1 -> systemApps; else -> allApps }).filter { profileId == null || it.identity.userId == profileId }
     val normalizedQuery = searchQuery.trim()
     val filteredList = currentList.filter { app ->
         normalizedQuery.isBlank() ||
@@ -220,6 +225,7 @@ fun AppListScreen(viewModel: MainViewModel, modifier: Modifier = Modifier) {
 
         Spacer(Modifier.height(8.dp))
 
+        profileError?.let { Text(it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall) }
         // Legend
         Row(
             modifier = Modifier
@@ -272,6 +278,22 @@ fun AppListScreen(viewModel: MainViewModel, modifier: Modifier = Modifier) {
         }
         Spacer(Modifier.height(8.dp))
 
+        Box {
+            TextButton(onClick = { profileMenu = true }) {
+                Text(profiles.firstOrNull { it.userId == profileId }?.let { "${it.name} · ${it.userId}" }
+                    ?: stringResource(R.string.profiles_all))
+                Icon(Icons.Default.ArrowDropDown, contentDescription = null)
+            }
+            DropdownMenu(expanded = profileMenu, onDismissRequest = { profileMenu = false }) {
+                DropdownMenuItem(text = { Text(stringResource(R.string.profiles_all)) },
+                    onClick = { profileId = null; profileMenu = false })
+                profiles.forEach { profile ->
+                    DropdownMenuItem(text = { Text("${profile.name} · ${profile.userId} · ${profile.state}${if (profile.shellRestricted) " · ${stringResource(R.string.profile_shell_restricted)}" else ""}") }, onClick = {
+                        profileId = profile.userId; profileMenu = false
+                    })
+                }
+            }
+        }
         TabRow(selectedTabIndex = selectedTab) {
             Tab(
                 selected = selectedTab == 0,
@@ -299,6 +321,8 @@ fun AppListScreen(viewModel: MainViewModel, modifier: Modifier = Modifier) {
                     }
                 }
             )
+            Tab(selected = selectedTab == 2, onClick = { selectedTab = 2 },
+                text = { Text(stringResource(R.string.apps_all)) })
         }
 
         val pullState = rememberPullToRefreshState()
@@ -343,20 +367,20 @@ fun AppListScreen(viewModel: MainViewModel, modifier: Modifier = Modifier) {
                         )
                     }
                 }
-                items(sortedList, key = { "${it.packageName}_$frozenVersion" }) { app ->
+                items(sortedList, key = { "${it.key}_$frozenVersion" }) { app ->
                     // Live frozen status (issue #126) — viewModel.isAppFrozen() reflects current
                     // ShizukuManager state, not the cached InstalledAppInfo.isDisabled which only
                     // refreshes on pull-to-refresh.
-                    val isFrozen = viewModel.isAppFrozen(app.packageName)
+                    val isFrozen = viewModel.isAppFrozen(app.key)
                     AppRow(
                         app = app,
                         isFrozen = isFrozen,
                         isKnownRestricted = DefaultRestrictedApps.isKnownRestricted(app.packageName),
                         onCycleGroup = {
                             if (app.group == null && !prefs.getBoolean("seen_first_add_warning", false)) {
-                                pendingFirstAdd = app.packageName
+                                pendingFirstAdd = app.key
                             } else {
-                                viewModel.cycleAppGroup(app.packageName)
+                                viewModel.cycleAppGroup(app.key)
                             }
                         }
                     )
@@ -455,9 +479,9 @@ private fun AppRow(
     val context = LocalContext.current
     val pm = context.packageManager
 
-    val iconBitmap = remember(app.packageName) {
+    val iconBitmap = remember(app.key) {
         runCatching {
-            pm.getApplicationIcon(app.packageName).renderToImageBitmap()
+            pm.getUserBadgedIcon((context.applicationContext as sgnv.anubis.app.AnubisApp).shizukuManager.profiles.application(app.identity).loadIcon(pm), android.os.UserHandle.getUserHandleForUid(app.identity.userId * 100_000)).renderToImageBitmap()
         }.getOrNull()
     }
 
@@ -511,7 +535,7 @@ private fun AppRow(
                     }
                 }
                 Text(
-                    app.packageName,
+                    "${app.packageName} · ${app.profileName}",
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     maxLines = 1,

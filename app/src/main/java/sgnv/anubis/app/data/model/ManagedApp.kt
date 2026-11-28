@@ -1,10 +1,14 @@
 package sgnv.anubis.app.data.model
 
 import androidx.room.Entity
-import androidx.room.PrimaryKey
 
-@Entity(tableName = "managed_apps")
+@Entity(tableName = "managed_apps", primaryKeys = ["packageName", "userId", "userSerial"])
 data class ManagedApp(
-    @PrimaryKey val packageName: String,
-    val group: AppGroup
-)
+    val packageName: String,
+    val group: AppGroup,
+    val userId: Int,
+    val userSerial: Long,
+) {
+    val identity: AppIdentity get() = AppIdentity(packageName, userId, userSerial)
+    val key: String get() = identity.key
+}

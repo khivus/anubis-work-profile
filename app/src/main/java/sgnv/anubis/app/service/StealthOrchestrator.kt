@@ -232,6 +232,7 @@ class StealthOrchestrator(
             freezeGroup(AppGroup.LOCAL) + freezeGroup(AppGroup.LOCAL_AUTO_UNFREEZE)
         }
         emitBenchmark(frozen = frozen, unfrozen = 0, startMs = benchStart)
+        if (_lastError.value != null) { _progressText.value = null; return }
 
         _progressText.value = "Запускаю VPN..."
         val startError = vpnClientManager.startVPN(client)
@@ -380,19 +381,24 @@ class StealthOrchestrator(
      */
     suspend fun launchWithVpn(packageName: String, vpnClient: SelectedVpnClient) {
         _lastError.value = null
+        if (!validateLaunch(packageName)) return
 
         if (_state.value != StealthState.ENABLED) {
             enable(vpnClient)
             if (_state.value != StealthState.ENABLED) return
         }
 
+        if (!validateVpnScope(packageName, true)) return
         if (shizukuManager.isAppFrozen(packageName)) {
             val result = shizukuManager.unfreezeApp(packageName)
             logShizukuFailure("launchWithVpn.unfreezeApp", packageName, result)
             bumpVersion()
         }
 
-        vpnClientManager.launchApp(packageName)
+        if (_lastError.value != null) return
+        runCatching { vpnClientManager.launchApp(packageName) }.onFailure {
+            _lastError.value = it.cause?.message ?: it.message ?: "Application launch failed"
+        }
     }
 
     /**
@@ -404,6 +410,7 @@ class StealthOrchestrator(
         detectedPackage: String?
     ) {
         _lastError.value = null
+        if (!validateLaunch(packageName)) return
 
         if (_state.value == StealthState.ENABLED || vpnClientManager.vpnActive.value) {
             disable(vpnClient, detectedPackage)
@@ -413,19 +420,24 @@ class StealthOrchestrator(
             }
         }
 
+        if (!validateVpnScope(packageName, false)) return
         if (shizukuManager.isAppFrozen(packageName)) {
             val result = shizukuManager.unfreezeApp(packageName)
             logShizukuFailure("launchLocal.unfreezeApp", packageName, result)
             bumpVersion()
         }
 
-        vpnClientManager.launchApp(packageName)
+        if (_lastError.value != null) return
+        runCatching { vpnClientManager.launchApp(packageName) }.onFailure {
+            _lastError.value = it.cause?.message ?: it.message ?: "Application launch failed"
+        }
     }
 
     /**
      * Manual freeze/unfreeze from context menu.
      */
     suspend fun toggleAppFrozen(packageName: String) {
+        _lastError.value = null
         if (!checkShizuku()) return
         if (shizukuManager.isAppFrozen(packageName)) {
             val result = shizukuManager.unfreezeApp(packageName)
@@ -436,6 +448,19 @@ class StealthOrchestrator(
         }
         bumpVersion()
     }
+
+    private fun validateLaunch(key: String): Boolean = runCatching {
+        shizukuManager.profiles.validate(shizukuManager.profiles.identity(key))
+    }.onFailure { _lastError.value = it.cause?.message ?: it.message }.isSuccess
+
+    private fun validateVpnScope(key: String, needsVpn: Boolean): Boolean = runCatching {
+        val target = shizukuManager.profiles.identity(key)
+        if (target.userId != shizukuManager.profiles.ownUserId) {
+            check(shizukuManager.profiles.hasVpn(target.userId) == needsVpn) {
+                "VPN state in profile ${target.userId} does not match this group. Configure its VPN in Android settings."
+            }
+        }
+    }.onFailure { _lastError.value = it.cause?.message ?: it.message }.isSuccess
 
     // --- Helpers ---
 
@@ -490,7 +515,9 @@ class StealthOrchestrator(
             packages.map { pkg ->
                 async {
                     sem.withPermit {
-                        if (shizukuManager.isAppInstalled(pkg) && !shizukuManager.isAppFrozen(pkg)) {
+                        if (!shizukuManager.isAppInstalled(pkg)) {
+                            logShizukuFailure("freezeGroup", pkg, Result.failure(IllegalStateException("Profile or application unavailable")))
+                        } else if (!shizukuManager.isAppFrozen(pkg)) {
                             val result = shizukuManager.freezeApp(pkg)
                             logShizukuFailure("freezeGroup.freezeApp", pkg, result)
                             if (result.isSuccess) {
@@ -510,7 +537,7 @@ class StealthOrchestrator(
             var transitioned = 0
             packages.forEachIndexed { index, pkg ->
                 if (shizukuManager.isAppInstalled(pkg) && shizukuManager.isAppFrozen(pkg)) {
-                    val result = shizukuManager.unfreezeApp(pkg)
+                    val result = if (validateVpnScope(pkg, false)) shizukuManager.unfreezeApp(pkg) else Result.failure(IllegalStateException(_lastError.value))
                     logShizukuFailure("unfreezeGroup.unfreezeApp", pkg, result)
                     if (result.isSuccess) {
                         transitioned++
@@ -531,7 +558,7 @@ class StealthOrchestrator(
                 async {
                     sem.withPermit {
                         if (shizukuManager.isAppInstalled(pkg) && shizukuManager.isAppFrozen(pkg)) {
-                            val result = shizukuManager.unfreezeApp(pkg)
+                            val result = if (validateVpnScope(pkg, false)) shizukuManager.unfreezeApp(pkg) else Result.failure(IllegalStateException(_lastError.value))
                             logShizukuFailure("unfreezeGroup.unfreezeApp", pkg, result)
                             if (result.isSuccess) {
                                 counter.incrementAndGet()
@@ -619,13 +646,14 @@ class StealthOrchestrator(
         val client = AppSettings.loadSelectedVpnClient(context)
         if (!shouldFreezeClientInIdle(client.packageName)) return
         if (!shizukuManager.awaitUserService(500)) return
-        val result = shizukuManager.freezeApp(client.packageName)
+        val result = shizukuManager.freezeApp(client.packageName, allowIdleVpnClient = true)
         logShizukuFailure("freezeSelectedVpnClientIfNeeded.freezeApp", client.packageName, result)
     }
 
     private fun logShizukuFailure(op: String, packageName: String, result: Result<Unit>) {
         if (result.isFailure) {
             AppLogger.e(TAG, "$op failed for package=$packageName", result.exceptionOrNull())
+            _lastError.value = "$packageName: ${result.exceptionOrNull()?.cause?.message ?: result.exceptionOrNull()?.message}"
         }
     }
 
@@ -684,5 +712,3 @@ enum class StealthState {
     DISABLING,
     UNFREEZING
 }
-
-

@@ -31,7 +31,19 @@ class PackageRemovedReceiver : BroadcastReceiver() {
 
         CoroutineScope(Dispatchers.IO).launch {
             try {
-                repo.removeApp(packageName)
+                val uid = intent.getIntExtra(Intent.EXTRA_UID, -1)
+                // App-scoped broadcasts usually cover only our profile. Do not guess
+                // the profile of a broadcast without a UID or erase other copies.
+                if (uid >= 0) {
+                    val userId = uid / 100_000
+                    val keys = repo.getAllManagedPackages().filter {
+                        val id = sgnv.anubis.app.data.model.AppIdentity.parse(it)
+                        id.packageName == packageName && id.userId == userId
+                    }
+                    keys.forEach { repo.removeApp(it) }
+                    context.getSystemService(ShortcutManager::class.java)
+                        ?.disableShortcuts(keys.map { "stealth_$it" })
+                }
                 context.getSystemService(ShortcutManager::class.java)
                     ?.disableShortcuts(listOf("stealth_$packageName"))
             } finally {

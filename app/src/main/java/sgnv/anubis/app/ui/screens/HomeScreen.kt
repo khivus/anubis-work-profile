@@ -648,7 +648,7 @@ fun HomeScreen(
         val context = LocalContext.current
         val pm = context.packageManager
         val label = remember(pkg) {
-            try { pm.getApplicationInfo(pkg, 0).loadLabel(pm).toString() }
+            try { viewModel.appLabel(pkg) }
             catch (e: Exception) { pkg }
         }
         androidx.compose.material3.AlertDialog(
@@ -687,12 +687,12 @@ fun HomeScreen(
         val context = LocalContext.current
         val pm = context.packageManager
         val label = remember(pkg) {
-            try { pm.getApplicationInfo(pkg, 0).loadLabel(pm).toString() }
+            try { viewModel.appLabel(pkg) }
             catch (e: Exception) { pkg }
         }
         val iconBitmap = remember(pkg) {
             runCatching {
-                pm.getApplicationIcon(pkg).renderToImageBitmap()
+                viewModel.appIcon(pkg).renderToImageBitmap()
             }.getOrNull()
         }
 
@@ -836,7 +836,7 @@ private fun AppGroupSection(
     val labelledApps = remember(apps) {
         apps.map { app ->
             val label = runCatching {
-                pm.getApplicationInfo(app.packageName, 0).loadLabel(pm).toString()
+                viewModel.appLabel(app.key)
             }.getOrDefault(app.packageName)
             app to label
         }
@@ -892,13 +892,14 @@ private fun AppGroupSection(
         verticalArrangement = Arrangement.spacedBy(8.dp),
         userScrollEnabled = false
     ) {
-        items(visibleApps, key = { "${it.packageName}_$frozenVersion" }) { app ->
-            val isFrozen = viewModel.isAppFrozen(app.packageName)
+        items(visibleApps, key = { "${it.key}_$frozenVersion" }) { app ->
+            val isFrozen = viewModel.isAppFrozen(app.key)
             AppIconItem(
-                packageName = app.packageName,
+                packageName = app.key,
+                viewModel = viewModel,
                 isFrozen = isFrozen,
-                onClick = { onClick(app.packageName) },
-                onLongClick = { onLongClick(app.packageName) }
+                onClick = { onClick(app.key) },
+                onLongClick = { onLongClick(app.key) }
             )
         }
     }
@@ -907,6 +908,7 @@ private fun AppGroupSection(
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
 private fun AppIconItem(
+    viewModel: MainViewModel,
     packageName: String,
     isFrozen: Boolean,
     onClick: () -> Unit,
@@ -916,13 +918,13 @@ private fun AppIconItem(
     val pm = context.packageManager
 
     val label = remember(packageName) {
-        try { pm.getApplicationInfo(packageName, 0).loadLabel(pm).toString() }
+        try { viewModel.appLabel(packageName) }
         catch (e: Exception) { packageName.substringAfterLast('.') }
     }
 
     val iconBitmap = remember(packageName) {
         runCatching {
-            pm.getApplicationIcon(packageName).renderToImageBitmap()
+            viewModel.appIcon(packageName).renderToImageBitmap()
         }.getOrNull()
     }
 
@@ -974,4 +976,3 @@ private fun InfoRow(label: String, value: String) {
         Text(value, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Medium)
     }
 }
-

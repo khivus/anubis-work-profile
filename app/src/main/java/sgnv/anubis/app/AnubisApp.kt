@@ -72,7 +72,7 @@ class AnubisApp : Application() {
         createNotificationChannel()
 
         // Init Shizuku once — all components share this instance
-        shizukuManager = ShizukuManager(packageManager)
+        shizukuManager = ShizukuManager(this)
         shizukuManager.startListening()
 
         // Start VPN monitoring at process level — VpnClientManager's NetworkCallback
