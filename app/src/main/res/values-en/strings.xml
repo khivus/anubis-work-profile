@@ -155,4 +155,15 @@
     <string name="work_profile_disabled_restricted">Off: Anubis does not protect Work apps from VPN access because individual freezing is blocked. Enable this switch to pause the whole profile. You can still view and launch apps.</string>
     <string name="work_profile_disabled">Off: Anubis does not pause the whole Work profile when VPN starts.</string>
     <string name="shelter_launch_failed">Shelter did not open the app. Check Shelter permissions and launch settings, then retry.</string>
+    <string name="control_shortcuts">Home screen shortcuts</string>
+    <string name="control_vpn">Toggle VPN</string>
+    <string name="control_pause">Pause / resume Anubis</string>
+    <string name="control_shelter_vpn">Freeze Shelter, then VPN</string>
+    <string name="shelter_freeze_continue">Shelter has been asked to freeze its auto-freeze list. After it finishes, tap Start VPN. Shelter provides no completion callback, so confirmation is required.</string>
+    <string name="start_vpn_button">Start VPN</string>
+    <string name="batch_shortcuts">Add shortcuts</string>
+    <string name="batch_shortcuts_progress">%1$d of %2$d: %3$s. Confirm Add in your launcher. If you cancel, retry or skip this app.</string>
+    <string name="batch_shortcuts_done">All shortcuts processed.</string>
+    <string name="batch_shortcuts_add">Add shortcut</string>
+    <string name="batch_shortcuts_skip">Skip</string>
 </resources>

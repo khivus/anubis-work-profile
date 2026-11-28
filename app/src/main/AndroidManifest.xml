@@ -19,6 +19,7 @@
         android:supportsRtl="true"
         android:theme="@style/Theme.Anubis">
 
+        <activity android:name=".service.ControlShortcutActivity" android:exported="false" android:excludeFromRecents="true" android:theme="@android:style/Theme.Material.Light.Dialog.NoActionBar" />
         <activity
             android:name=".ui.MainActivity"
             android:exported="true"

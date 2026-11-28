@@ -110,6 +110,16 @@ fun SettingsScreen(
             }
         }
         Spacer(Modifier.height(24.dp))
+        Text(stringResource(R.string.control_shortcuts), style = typography.titleMedium, fontWeight = FontWeight.Bold)
+        listOf(
+            Triple("vpn", R.string.control_vpn, R.drawable.ic_shield),
+            Triple("pause", R.string.control_pause, R.drawable.ic_pause),
+            Triple("shelter_vpn", R.string.control_shelter_vpn, R.drawable.ic_shield)
+        ).forEach { (action, labelId, icon) ->
+            val label = stringResource(labelId)
+            TextButton(onClick = { viewModel.createControlShortcut(action, label, icon) }) { Text(label) }
+        }
+        Spacer(Modifier.height(24.dp))
         // Background monitoring
         Text(AppText.get(R.string.text_monitoring), style = typography.titleMedium, fontWeight = FontWeight.Bold)
         Spacer(Modifier.height(8.dp))

@@ -831,6 +831,8 @@ private fun AppGroupSection(
     onLongClick: (String) -> Unit,
     onAdd: () -> Unit,
 ) {
+    var batchKeys by rememberSaveable { mutableStateOf<ArrayList<String>?>(null) }
+    batchKeys?.let { keys -> BatchShortcutsDialog(keys, viewModel) { batchKeys = null } }
     val pm = LocalContext.current.packageManager
     // Label lookup is the expensive part (PackageManager IPC). Cache once per
     // group and reuse for filter + sort — otherwise typing each character would
@@ -873,6 +875,11 @@ private fun AppGroupSection(
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
+        }
+        if (apps.isNotEmpty()) {
+            TextButton(onClick = { batchKeys = ArrayList(visibleApps.map { it.key }) }) {
+                Text(stringResource(R.string.batch_shortcuts))
+            }
         }
         IconButton(onClick = onAdd) {
             Icon(

@@ -349,7 +349,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         }
     }
 
-    fun createShortcut(packageName: String) {
+    fun createShortcut(packageName: String, callback: android.content.IntentSender? = null) {
         viewModelScope.launch {
             val app = getApplication<Application>()
             val pm = app.packageManager
@@ -381,8 +381,17 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                 .setIntent(intent)
                 .build()
 
-            sm.requestPinShortcut(shortcutInfo, null)
+            sm.requestPinShortcut(shortcutInfo, callback)
         }
+    }
+
+    fun createControlShortcut(action: String, label: String, icon: Int) {
+        val manager = app.getSystemService(ShortcutManager::class.java) ?: return
+        if (!manager.isRequestPinShortcutSupported) return
+        manager.requestPinShortcut(ShortcutInfo.Builder(app, "control_" + action)
+            .setShortLabel(label).setIcon(Icon.createWithResource(app, icon))
+            .setIntent(Intent(app, sgnv.anubis.app.service.ControlShortcutActivity::class.java)
+                .setAction(action)).build(), null)
     }
 
     fun cycleAppGroup(packageName: String) {

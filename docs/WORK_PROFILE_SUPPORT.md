@@ -209,3 +209,38 @@ Build the targeted test with assembleDebugAndroidTest -PshelterIntegration.
 Install its APK, then run the instrumentation component
 sgnv.anubis.app.workprofile.test/sgnv.anubis.app.ShelterLaunchIntegration.
 Freeze Work CheckVPN through Shelter before each test.
+
+
+## Launcher controls and group shortcut queue (local follow-up)
+
+Settings -> Home screen shortcuts pins normal launcher icons for VPN toggle,
+Anubis pause/resume and Freeze Shelter, then VPN. The control activity is private.
+Android's shortcut service can invoke it as the publishing app. Its pause control
+was pinned and invoked successfully from the emulator launcher.
+
+The Shelter control requests PUBLIC_FREEZE_ALL on the personal Shelter instance,
+then presents a Start VPN confirmation. The request freezes Shelter's auto-freeze
+list. Shelter exposes no completion acknowledgment for this operation, so fully
+automatic VPN startup after confirmed batch completion is not implemented.
+The ordinary VPN toggle retains its previous behavior. Whole-profile protection,
+when enabled, still affects every Work app.
+
+On Shelter 1.9.1, only CheckVPN was added to the auto-freeze list. The new shortcut
+made it hidden while an unlisted Contacts app remained visible. VPN stayed off
+until confirmation. Cancel returned without starting VPN. CheckVPN was restored
+through Shelter's unfreeze-and-launch command.
+
+Home group headers offer Add shortcuts. The queue follows the visible group list,
+requests one pin at a time and advances on launcher confirmation. Cancelled
+requests can be retried or skipped. The emulator launcher confirmed a shortcut
+and the queue advanced from 1/3 to 2/3. Android still asks users to approve each pin.
+
+Widgets now request one launcher cell, stack icon and label vertically, and limit
+the label to one ellipsized line. Final shape and cell dimensions depend on the
+launcher. Normal pinned control shortcuts use the launcher's usual app icon size.
+Existing widgets remain supported.
+
+Debug/release builds and 12 JVM tests passed. Debug lint has no errors.
+Signed optimized APK installation and startup passed on the emulator. The complete
+new Shelter-confirmation-to-real-VPN-start flow and OEM widget sizing remain
+unverified on physical hardware.
