@@ -128,7 +128,7 @@
     <string name="profile_policy_enable">Enable whole-profile No-VPN mode</string>
     <string name="profile_policy_enabled">Whole-profile No-VPN mode enabled — disable</string>
     <string name="profile_policy_summary">Pauses every app in this profile before VPN starts. Resuming makes all available apps runnable together.</string>
-    <string name="profile_policy_confirmation">Manage all of %1$s as one No-VPN profile? It will pause before VPN starts and resume after VPN is confirmed off. Only No-VPN app assignments are compatible. Apps hidden by Shelter stay hidden. Profiles paused by another manager will not be automatically resumed.</string>
+    <string name="profile_policy_confirmation">Pause all of %1$s before starting VPN? Its apps resume together after VPN disconnects. Only No VPN assignments are supported; pauses made by other managers are preserved.</string>
     <string name="profile_policy_conflict">Whole-profile mode supports only No-VPN assignments. Remove conflicting app groups before enabling it, or disable whole-profile mode first.</string>
     <string name="profile_policy_restore_first">Resume this profile through VPN-off or Recovery before disabling whole-profile mode.</string>
     <string name="profile_policy_vpn_active">VPN is still active. The profile remains paused.</string>
@@ -137,4 +137,19 @@
     <string name="profile_resume_credentials">Android requires profile unlock or did not accept the quiet-mode request. Resume it in Android settings.</string>
     <string name="profile_transition_timeout">Android did not confirm the profile transition in time. The recovery journal is retained.</string>
     <string name="profile_policy_wait_for_vpn">Wait for VPN startup to finish before changing profile policy.</string>
+    <string name="profile_main">Main</string>
+    <string name="profile_work">Work</string>
+    <string name="settings_language">Language</string>
+    <string name="work_profile_help">Work apps have separate data. Anubis can pause the whole profile before VPN starts and resume it after VPN disconnects. Apps hidden by a profile manager stay hidden.</string>
+    <string name="work_profile_control">Pause Work while VPN is on</string>
+    <string name="notification_channel_vpn">VPN monitoring</string>
+    <string name="notification_channel_description">VPN state and frozen application monitoring</string>
+    <string name="work_profile_restriction">The profile owner blocks freezing apps individually.</string>
+    <string name="network_latency">Latency</string>
+    <string name="work_profile_group_rule">This mode supports the No VPN group only.</string>
+    <string name="profile_state_active">active</string>
+    <string name="profile_state_locked">locked</string>
+    <string name="profile_state_paused">paused</string>
+    <string name="profile_state_unavailable">unavailable</string>
+    <string name="work_home_count">On Home: %1$d</string>
 </resources>

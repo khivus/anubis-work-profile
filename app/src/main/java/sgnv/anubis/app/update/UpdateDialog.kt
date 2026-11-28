@@ -1,5 +1,9 @@
 package sgnv.anubis.app.update
 
+import sgnv.anubis.app.R
+
+import sgnv.anubis.app.i18n.AppText
+
 import android.content.Intent
 import androidx.core.net.toUri
 import androidx.compose.foundation.layout.Column
@@ -29,11 +33,11 @@ fun UpdateDialog(
 
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text("Доступно обновление: ${versionPrefix}${info.latestVersion}") },
+        title = { Text(AppText.get(R.string.text_update_available, versionPrefix, info.latestVersion)) },
         text = {
             Column(Modifier.verticalScroll(rememberScrollState())) {
                 Text(
-                    "Текущая версия: ${versionPrefix}${info.currentVersion}",
+                    AppText.get(R.string.text_current_version, versionPrefix, info.currentVersion),
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
@@ -51,10 +55,10 @@ fun UpdateDialog(
                 val url = info.apkUrl ?: info.releaseUrl
                 context.startActivity(Intent(Intent.ACTION_VIEW, url.toUri()))
                 onDismiss()
-            }) { Text(if (info.apkUrl != null) "Скачать APK" else "Открыть релиз") }
+            }) { Text(if (info.apkUrl != null) AppText.get(R.string.text_download_apk) else AppText.get(R.string.text_open_release)) }
         },
         dismissButton = {
-            TextButton(onClick = onSkip) { Text("Пропустить") }
+            TextButton(onClick = onSkip) { Text(AppText.get(R.string.text_skip)) }
         },
     )
 }

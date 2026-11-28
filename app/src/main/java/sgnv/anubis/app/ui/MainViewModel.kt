@@ -1,5 +1,9 @@
 package sgnv.anubis.app.ui
 
+import sgnv.anubis.app.R
+
+import sgnv.anubis.app.i18n.AppText
+
 import android.app.Application
 import android.content.Intent
 import android.net.Uri
@@ -279,10 +283,19 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         _manualUnfreezeWarning.value = null
     }
 
+    fun profileLabel(key: String): String {
+        val target = _installedApps.value.find { it.key == key }?.identity
+            ?: runCatching { shizukuManager.profiles.identity(key) }.getOrNull() ?: return key
+        val profile = repository.profileSnapshot.value.firstOrNull {
+            it.userId == target.userId && it.serial == target.serial
+        }
+        val label = profile?.let { sgnv.anubis.app.i18n.ProfileLabels.label(it, shizukuManager.profiles.ownUserId) }
+            ?: target.userId.toString()
+        return "$label · ${target.userId}"
+    }
     fun appLabel(key: String): String = _installedApps.value.find { it.key == key }?.let {
-        "${it.label} · ${it.profileName}"
-    } ?: key
-    fun appIcon(key: String): android.graphics.drawable.Drawable {
+        "${it.label} · ${profileLabel(key)}"
+    } ?: key    fun appIcon(key: String): android.graphics.drawable.Drawable {
         val target = shizukuManager.profiles.identity(key)
         val pm = getApplication<Application>().packageManager
         val drawable = shizukuManager.profiles.application(target).loadIcon(pm)
@@ -797,13 +810,13 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                 val json = backupRepository.export(BuildConfig.VERSION_NAME)
                 withContext(Dispatchers.IO) {
                     val out = app.contentResolver.openOutputStream(uri)
-                        ?: throw IllegalStateException("Не удалось открыть файл для записи")
+                        ?: throw IllegalStateException(AppText.get(R.string.text_could_not_open_the_file_for_writing))
                     out.use { it.write(json.toByteArray(Charsets.UTF_8)) }
                 }
-                _toastMessages.tryEmit("Конфигурация экспортирована")
+                _toastMessages.tryEmit(AppText.get(R.string.text_configuration_exported))
             } catch (e: Exception) {
                 AppLogger.e(TAG, "exportConfig failed", e)
-                _toastMessages.tryEmit("Ошибка экспорта: ${e.message ?: "неизвестно"}")
+                _toastMessages.tryEmit(AppText.get(R.string.text_export_failed, e.message ?: AppText.get(R.string.text_unknown)))
             }
         }
     }
@@ -814,19 +827,19 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
             val json = try {
                 withContext(Dispatchers.IO) {
                     val input = app.contentResolver.openInputStream(uri)
-                        ?: throw IllegalStateException("Не удалось открыть файл для чтения")
+                        ?: throw IllegalStateException(AppText.get(R.string.text_could_not_open_the_file_for_reading))
                     input.use { it.bufferedReader(Charsets.UTF_8).readText() }
                 }
             } catch (e: Exception) {
                 AppLogger.e(TAG, "importConfig read failed", e)
-                _toastMessages.tryEmit("Ошибка чтения файла: ${e.message ?: "неизвестно"}")
+                _toastMessages.tryEmit(AppText.get(R.string.text_could_not_read_the_file, e.message ?: AppText.get(R.string.text_unknown)))
                 return@launch
             }
 
             backupRepository.import(json, mode)
                 .onSuccess { result ->
                     _toastMessages.tryEmit(
-                        "Импортировано: ${result.totalAppsAdded} приложений, ${result.settingsApplied} настроек"
+                        AppText.get(R.string.text_imported_applications_settings, result.totalAppsAdded, result.settingsApplied)
                     )
                     result.warnings.forEach { _toastMessages.tryEmit(it) }
 
@@ -844,7 +857,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                 }
                 .onFailure { error ->
                     AppLogger.e(TAG, "importConfig parse failed", error)
-                    _toastMessages.tryEmit("Ошибка импорта: ${error.message ?: "формат не распознан"}")
+                    _toastMessages.tryEmit(AppText.get(R.string.text_import_failed, error.message ?: AppText.get(R.string.text_unrecognized_format)))
                 }
         }
     }

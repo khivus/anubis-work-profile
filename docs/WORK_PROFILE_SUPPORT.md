@@ -43,9 +43,16 @@ manually in their existing manager first. Removed/recreated profiles never recei
 old operations through user-ID reuse. System components, launchers, profile owners,
 Anubis, Shizuku and active VPN clients remain protected from ordinary freezing.
 
-Applications offers profile and User/System/All filters, defaulting to User apps.
-Android user badges are applied where icons can be loaded. English resources and
-Russian defaults cover the profile controls and errors.
+Applications uses stacked Main/Work and User/System tabs, with no All option.
+Counts and search apply to the selected profile. The Work tab explains profile
+isolation, owner restrictions and whole-profile control. In enabled whole-profile
+mode, tapping a Work app toggles its No VPN assignment. Android user badges are
+applied where icons can be loaded.
+
+Settings -> Language switches the complete interface between English and Russian,
+including errors, status messages and profile labels. Both languages are bundled.
+Android 13+ uses native application locales; older versions recreate the Activity
+with a saved language. The selected language survives process restart.
 
 Configuration JSON exports retain serial-aware app groups. Whole-profile mode is
 currently a device-local preference, retained on update but not included in JSON
@@ -154,3 +161,25 @@ from profile pause ownership.
 The separate CheckVPN source changes from the previous phase remain outside the
 Anubis repository. Its startup probe logs under `CheckVPN.Startup`; an actual Work
 startup/routing log remains to be verified.
+
+## UI and language verification
+
+The final UI build, instrumentation APK, 12 JVM tests and read-only profile
+integration passed on the API 36 emulator. Lint has 0 errors and 36 warnings. English and Russian
+were switched through Settings and inspected on Home, Applications and Settings.
+The final Russian Work screen has Main/Work tabs above User/System tabs, no All
+options, translated profile labels, and a compact explanation with a pause switch.
+A force-stop/restart retained Russian. Work CheckVPN toggled unassigned/No VPN and
+its original No VPN assignment was restored. Profile data and mode were preserved.
+
+Manual UI acceptance on your device:
+
+1. Applications: switch Main/Work and User/System; each list and count should match
+   the selected profile and app type.
+2. Work: read the short explanation; only enable whole-profile control if every
+   Work app may be paused together. With that mode enabled, app taps should toggle
+   No VPN membership rather than cycle through unsupported groups.
+3. Settings -> Language: select English or Russian, open the other screens and
+   restart Anubis. Labels should consistently use the chosen language.
+
+Pre-Android-13 language switching and physical-device/OEM layouts remain untested.

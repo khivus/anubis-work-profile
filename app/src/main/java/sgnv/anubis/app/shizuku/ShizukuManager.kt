@@ -1,5 +1,9 @@
 package sgnv.anubis.app.shizuku
 
+import sgnv.anubis.app.R
+
+import sgnv.anubis.app.i18n.AppText
+
 import android.content.ComponentName
 import android.content.Context
 import android.content.ServiceConnection
@@ -205,7 +209,7 @@ class ShizukuManager(private val context: Context) {
                 // Never claim ownership of a disable performed by another manager.
                 if (!profiles.application(target).enabled) return@synchronized
                 // Journal before mutation so process death cannot lose recovery identity.
-                check(frozen.edit().putInt(target.key, oldState).commit()) { "Cannot persist recovery journal" }
+                check(frozen.edit().putInt(target.key, oldState).commit()) { AppText.get(R.string.text_cannot_persist_recovery_journal) }
                 forceStopInternal(target.packageName, target.userId).getOrThrow()
                 profiles.setEnabled(target, PackageManager.COMPONENT_ENABLED_STATE_DISABLED_USER)
             }
@@ -218,21 +222,21 @@ class ShizukuManager(private val context: Context) {
                 val target = profiles.identity(packageName)
                 profiles.validate(target, requireActive = false)
                 if (profiles.application(target).enabled) {
-                    check(frozen.edit().remove(target.key).commit()) { "Cannot update recovery journal" }
+                    check(frozen.edit().remove(target.key).commit()) { AppText.get(R.string.text_cannot_update_recovery_journal) }
                     return@synchronized
                 }
                 profiles.validate(target)
                 if (!frozen.contains(target.key)) {
-                    check(profiles.application(target).enabled) { "Application was disabled outside Anubis; restore it in its profile manager" }
+                    check(profiles.application(target).enabled) { AppText.get(R.string.text_application_was_disabled_outside_anubis_restore_it_in_its_profile) }
                     return@synchronized
                 }
                 val state = profiles.enabledState(target)
                 // A different disabling mode belongs to another manager; don't override it.
                 check(state == PackageManager.COMPONENT_ENABLED_STATE_DISABLED_USER || profiles.application(target).enabled) {
-                    "Application state was changed outside Anubis"
+                    AppText.get(R.string.text_application_state_was_changed_outside_anubis)
                 }
                 if (!profiles.application(target).enabled) profiles.setEnabled(target, frozen.getInt(target.key, 0))
-                check(frozen.edit().remove(target.key).commit()) { "Cannot update recovery journal" }
+                check(frozen.edit().remove(target.key).commit()) { AppText.get(R.string.text_cannot_update_recovery_journal) }
             }
         }
     }
@@ -265,12 +269,12 @@ class ShizukuManager(private val context: Context) {
     private fun runCommand(vararg args: String): Result<Unit> {
         return try {
             val service = userService
-                ?: return Result.failure(IllegalStateException("Shizuku UserService not connected"))
+                ?: return Result.failure(IllegalStateException(AppText.get(R.string.text_shizuku_userservice_not_connected)))
             val exitCode = service.execCommand(args.toList().toTypedArray())
             if (exitCode == 0) {
                 Result.success(Unit)
             } else {
-                Result.failure(RuntimeException("Command failed with exit code $exitCode"))
+                Result.failure(RuntimeException(AppText.get(R.string.text_command_failed_with_exit_code, exitCode)))
             }
         } catch (e: Exception) {
             Result.failure(e)

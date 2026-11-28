@@ -1,5 +1,9 @@
 package sgnv.anubis.app.data.backup
 
+import sgnv.anubis.app.R
+
+import sgnv.anubis.app.i18n.AppText
+
 import org.json.JSONArray
 import org.json.JSONException
 import org.json.JSONObject
@@ -74,14 +78,14 @@ object AppConfigBackupSerializer {
         val root = try {
             JSONObject(json)
         } catch (e: JSONException) {
-            return ParseResult.Failure("Не удалось распарсить JSON: ${e.message}")
+            return ParseResult.Failure(AppText.get(R.string.text_could_not_parse_json, e.message))
         }
 
         val version = root.optInt(KEY_VERSION, -1)
-        if (version <= 0) return ParseResult.Failure("Неверный формат: отсутствует поле version")
+        if (version <= 0) return ParseResult.Failure(AppText.get(R.string.text_invalid_format_version_is_missing))
         if (version > CURRENT_VERSION) {
             return ParseResult.Failure(
-                "Файл создан более новой версией (v$version). Поддерживается до v$CURRENT_VERSION."
+                AppText.get(R.string.text_this_file_uses_a_newer_format_v_supported_up_to_v, version, CURRENT_VERSION)
             )
         }
 
@@ -100,7 +104,7 @@ object AppConfigBackupSerializer {
             val key = keys.next()
             val group = runCatching { AppGroup.valueOf(key) }.getOrNull()
             if (group == null) {
-                warnings += "Неизвестная группа «$key» — пропущена"
+                warnings += AppText.get(R.string.text_unknown_group_skipped, key)
                 continue
             }
             val arr = groupsObj.optJSONArray(key) ?: continue

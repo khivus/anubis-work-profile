@@ -60,8 +60,17 @@ class AnubisApp : Application() {
     @Volatile
     private var previousUncaughtExceptionHandler: Thread.UncaughtExceptionHandler? = null
 
+    override fun attachBaseContext(base: android.content.Context) {
+        super.attachBaseContext(if (android.os.Build.VERSION.SDK_INT >= 33) base else sgnv.anubis.app.i18n.AppLanguage.wrap(base))
+    }
+
     override fun onCreate() {
         super.onCreate()
+        sgnv.anubis.app.i18n.AppText.application = this
+        if (android.os.Build.VERSION.SDK_INT >= 33) {
+            val manager = getSystemService(android.app.LocaleManager::class.java)
+            if (manager.applicationLocales.isEmpty) manager.applicationLocales = android.os.LocaleList.forLanguageTags(sgnv.anubis.app.i18n.AppLanguage.selected(this))
+        }
         AppLogger.init(this)
         installCrashLoggingHandler()
         AppLogger.i(TAG, APP_START_LOG_MESSAGE)
@@ -83,6 +92,11 @@ class AnubisApp : Application() {
         vpnClientManager.startMonitoringVpn()
     }
 
+    override fun onConfigurationChanged(newConfig: android.content.res.Configuration) {
+        super.onConfigurationChanged(newConfig)
+        sgnv.anubis.app.i18n.AppLanguage.invalidate()
+    }
+
     override fun onTerminate() {
         shizukuManager.stopListening()
         shizukuManager.unbindUserService()
@@ -92,10 +106,10 @@ class AnubisApp : Application() {
     private fun createNotificationChannel() {
         val channel = NotificationChannel(
             CHANNEL_ID,
-            "VPN Stealth Monitor",
+            sgnv.anubis.app.i18n.AppText.get(R.string.notification_channel_vpn),
             NotificationManager.IMPORTANCE_LOW
         ).apply {
-            description = "Мониторинг состояния VPN и замороженных приложений"
+            description = sgnv.anubis.app.i18n.AppText.get(R.string.notification_channel_description)
         }
         getSystemService(NotificationManager::class.java).createNotificationChannel(channel)
     }

@@ -40,6 +40,10 @@ class AppRepository(private val dao: ManagedAppDao, private val context: Context
     }
     suspend fun cycleGroup(packageName: String) {
         val group = getAppGroup(packageName)
+        if ((context.applicationContext as AnubisApp).profilePolicies.isEnabled(target(packageName))) {
+            if (group == null) setAppGroup(packageName, AppGroup.LOCAL) else removeApp(packageName)
+            return
+        }
         val next = when (group) {
             null -> AppGroup.LOCAL
             AppGroup.LOCAL -> AppGroup.LOCAL_AUTO_UNFREEZE
@@ -87,7 +91,7 @@ class AppRepository(private val dao: ManagedAppDao, private val context: Context
                 result += InstalledAppInfo(info.packageName,
                     runCatching { info.loadLabel(pm).toString() }.getOrDefault(info.packageName),
                     info.flags and ApplicationInfo.FLAG_SYSTEM != 0, managed[id.key]?.group,
-                    !info.enabled, id, "${profile.name} · ${profile.userId}")
+                    !info.enabled, id, "${sgnv.anubis.app.i18n.ProfileLabels.label(profile, access.ownUserId)} · ${profile.userId}")
             }
         }
         result.sortedWith(compareBy({ it.label.lowercase() }, { it.identity.userId }))

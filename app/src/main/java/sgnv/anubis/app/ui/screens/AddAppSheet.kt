@@ -188,7 +188,7 @@ fun AddAppSheet(
                         Column(modifier = Modifier.weight(1f)) {
                             Text(app.label, style = MaterialTheme.typography.bodyMedium)
                             Text(
-                                "${app.packageName} · ${app.profileName}",
+                                "${app.packageName} · ${viewModel.profileLabel(app.key)}",
                                 style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                             )

@@ -1,5 +1,9 @@
 package sgnv.anubis.app.service
 
+import sgnv.anubis.app.R
+
+import sgnv.anubis.app.i18n.AppText
+
 import android.content.ComponentName
 import android.content.Context
 import android.service.quicksettings.TileService
@@ -208,9 +212,9 @@ class StealthOrchestrator(
             if (job.isCancelled) {
                 _progressText.value = null
                 _lastError.value = if (!finished) {
-                    "Операция превысила таймаут (${ceilingMs / 1000} с). Попробуйте снова."
+                    AppText.get(R.string.text_operation_timed_out_s_try_again, ceilingMs / 1000)
                 } else {
-                    "Операция отменена."
+                    AppText.get(R.string.text_operation_cancelled)
                 }
                 applyManagedStateForVpn(active = false)
             }
@@ -233,11 +237,11 @@ class StealthOrchestrator(
         }
 
         if (shizukuManager.isAppFrozen(client.packageName)) {
-            fail("VPN client ${client.displayName} is still frozen.")
+            fail(AppText.get(R.string.text_vpn_client_is_still_frozen, client.displayName))
             return
         }
 
-        _progressText.value = "Замораживаю..."
+        _progressText.value = AppText.get(R.string.text_freezing)
         val mutex = (context.applicationContext as AnubisApp).groupOpMutex
         val benchStart = System.currentTimeMillis()
         val frozen = mutex.withLock {
@@ -249,7 +253,7 @@ class StealthOrchestrator(
         if (_lastError.value != null) { fail(_lastError.value!!); return }
 
         kotlinx.coroutines.currentCoroutineContext().ensureActive()
-        _progressText.value = "Запускаю VPN..."
+        _progressText.value = AppText.get(R.string.text_starting_vpn)
         val startError = vpnClientManager.startVPN(client)
         if (startError != null) {
             AppLogger.e(TAG, "VPN start command failed: ${client.packageName}; error=$startError")
@@ -269,11 +273,11 @@ class StealthOrchestrator(
             AUTO_VPN_WAIT_MS
         }
         if (client.controlMode == VpnControlMode.MANUAL) {
-            _progressText.value = "Подключите VPN в ${client.displayName}..."
+            _progressText.value = AppText.get(R.string.text_connect_vpn_in, client.displayName)
         }
         if (!waitForVpnOn(waitTimeoutMs)) {
             AppLogger.e(TAG, "VPN did not become active in time: ${client.packageName}")
-            fail("VPN client ${client.displayName} did not come up in time.")
+            fail(AppText.get(R.string.text_vpn_client_did_not_come_up_in_time, client.displayName))
             return
         }
         AppLogger.i(TAG, "VPN became active: ${client.packageName}")
@@ -314,9 +318,9 @@ class StealthOrchestrator(
             if (job.isCancelled) {
                 _progressText.value = null
                 _lastError.value = if (!finished) {
-                    "Операция превысила таймаут (${TOTAL_OP_TIMEOUT_MS / 1000} с). Попробуйте снова."
+                    AppText.get(R.string.text_operation_timed_out_s_try_again_2, TOTAL_OP_TIMEOUT_MS / 1000)
                 } else {
-                    "Операция отменена."
+                    AppText.get(R.string.text_operation_cancelled)
                 }
                 // Disable rolls forward through stopVpn → applyManagedStateForVpn(false).
                 // If the user cancelled before VPN went down, alignStateWithVpn() in
@@ -333,16 +337,16 @@ class StealthOrchestrator(
 
     private suspend fun disableImpl(client: SelectedVpnClient, detectedPackage: String?) {
         if (vpnClientManager.vpnActive.value) {
-            _progressText.value = "Отключаю VPN..."
+            _progressText.value = AppText.get(R.string.text_disconnecting_vpn)
             if (!stopVpn(client, detectedPackage)) {
                 _progressText.value = null
-                _lastError.value = "Не удалось отключить VPN. Приложения НЕ разморожены. Проверьте, что Anubis имеет разрешение VPN, и что выбран правильный VPN-клиент."
+                _lastError.value = AppText.get(R.string.text_could_not_disconnect_vpn_applications_remain_frozen_check_vpn_per)
                 _state.value = StealthState.ENABLED
                 return
             }
         }
 
-        _progressText.value = "Размораживаю..."
+        _progressText.value = AppText.get(R.string.text_restoring)
         _state.value = StealthState.UNFREEZING
         // After confirmed VPN shutdown, align managed groups with the new network state.
         applyManagedStateForVpn(active = false)
@@ -412,7 +416,7 @@ class StealthOrchestrator(
 
         if (_lastError.value != null) return
         runCatching { vpnClientManager.launchApp(packageName) }.onFailure {
-            _lastError.value = it.cause?.message ?: it.message ?: "Application launch failed"
+            _lastError.value = it.cause?.message ?: it.message ?: AppText.get(R.string.text_application_launch_failed)
         }
     }
 
@@ -431,7 +435,7 @@ class StealthOrchestrator(
         if (_state.value == StealthState.ENABLED || vpnClientManager.vpnActive.value) {
             disable(vpnClient, detectedPackage)
             if (vpnClientManager.vpnActive.value) {
-                _lastError.value = "Не удалось отключить VPN. Приложение не запущено. Проверьте, что Anubis имеет разрешение VPN, и что выбран правильный VPN-клиент."
+                _lastError.value = AppText.get(R.string.text_could_not_disconnect_vpn_the_application_was_not_opened_check_vpn)
                 return
             }
         }
@@ -455,7 +459,7 @@ class StealthOrchestrator(
 
         if (_lastError.value != null) return
         runCatching { vpnClientManager.launchApp(packageName) }.onFailure {
-            _lastError.value = it.cause?.message ?: it.message ?: "Application launch failed"
+            _lastError.value = it.cause?.message ?: it.message ?: AppText.get(R.string.text_application_launch_failed)
         }
     }
 
@@ -488,7 +492,7 @@ class StealthOrchestrator(
                 context.getString(sgnv.anubis.app.R.string.profile_policy_paused_by_user)
             }
         } else check(profile.state == sgnv.anubis.app.data.model.ProfileState.ACTIVE) {
-            context.getString(sgnv.anubis.app.R.string.profile_unavailable_error, profile.name, profile.state.name)
+            context.getString(sgnv.anubis.app.R.string.profile_unavailable_error, sgnv.anubis.app.i18n.ProfileLabels.label(profile, shizukuManager.profiles.ownUserId), sgnv.anubis.app.i18n.ProfileLabels.state(profile.state))
         }
     }.onFailure { _lastError.value = it.cause?.message ?: it.message }.isSuccess
 
@@ -496,7 +500,7 @@ class StealthOrchestrator(
         val target = shizukuManager.profiles.identity(key)
         if (target.userId != shizukuManager.profiles.ownUserId) {
             check(shizukuManager.profiles.hasVpn(target) == needsVpn) {
-                "VPN state in profile ${target.userId} does not match this group. Configure its VPN in Android settings."
+                AppText.get(R.string.text_vpn_state_in_profile_does_not_match_this_group_configure_its_vpn_, target.userId)
             }
         }
     }.onFailure { _lastError.value = it.cause?.message ?: it.message }.isSuccess
@@ -540,8 +544,8 @@ class StealthOrchestrator(
     }
 
     private suspend fun checkShizuku(): Boolean {
-        if (!shizukuManager.isAvailable()) { fail("Shizuku не запущен."); return false }
-        if (!shizukuManager.hasPermission()) { fail("Нет разрешения Shizuku."); return false }
+        if (!shizukuManager.isAvailable()) { fail(AppText.get(R.string.text_shizuku_is_not_running)); return false }
+        if (!shizukuManager.hasPermission()) { fail(AppText.get(R.string.text_shizuku_permission_is_missing)); return false }
         return true
     }
 
@@ -555,7 +559,7 @@ class StealthOrchestrator(
                 async {
                     sem.withPermit {
                         if (!shizukuManager.isAppInstalled(pkg)) {
-                            logShizukuFailure("freezeGroup", pkg, Result.failure(IllegalStateException("Profile or application unavailable")))
+                            logShizukuFailure("freezeGroup", pkg, Result.failure(IllegalStateException(AppText.get(R.string.text_profile_or_application_unavailable))))
                         } else if (!shizukuManager.isAppFrozen(pkg)) {
                             val result = shizukuManager.freezeApp(pkg)
                             logShizukuFailure("freezeGroup.freezeApp", pkg, result)
@@ -616,9 +620,9 @@ class StealthOrchestrator(
         val formattedSecs = "%.1f".format(secs)
         val msg = when {
             frozen > 0 && unfrozen > 0 ->
-                "Заморожено $frozen, разморожено $unfrozen за $formattedSecs с"
-            frozen > 0 -> "Заморожено $frozen за $formattedSecs с"
-            else -> "Разморожено $unfrozen за $formattedSecs с"
+                AppText.get(R.string.text_frozen_restored_in_s, frozen, unfrozen, formattedSecs)
+            frozen > 0 -> AppText.get(R.string.text_frozen_in_s, frozen, formattedSecs)
+            else -> AppText.get(R.string.text_restored_in_s, unfrozen, formattedSecs)
         }
         AppLogger.i(TAG, msg)
         _benchmark.tryEmit(msg)

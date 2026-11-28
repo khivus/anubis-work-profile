@@ -1,5 +1,9 @@
 package sgnv.anubis.app.vpn
 
+import sgnv.anubis.app.R
+
+import sgnv.anubis.app.i18n.AppText
+
 enum class VpnClientType(
     val displayName: String,
     val packageName: String,
@@ -371,7 +375,7 @@ object VpnClientControls {
             },
             startCommandFailureMessageBuilder = { client ->
                 if (client.automationToken.isNullOrBlank()) {
-                    "Не задан токен автоматизации Tunguska. Укажите его в настройках VPN клиента."
+                    AppText.get(R.string.text_set_the_tunguska_automation_token_in_vpn_client_settings)
                 } else {
                     null
                 }

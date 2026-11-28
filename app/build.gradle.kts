@@ -16,6 +16,9 @@ android {
     namespace = "sgnv.anubis.app"
     compileSdk = 34
 
+    // Both languages must remain available for the in-app language selector.
+    bundle { language { enableSplit = false } }
+
     defaultConfig {
         applicationId = "sgnv.anubis.app"
         testInstrumentationRunner = "sgnv.anubis.app.ProfileIntegration"

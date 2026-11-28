@@ -1,5 +1,9 @@
 package sgnv.anubis.app.shizuku
 
+import sgnv.anubis.app.R
+
+import sgnv.anubis.app.i18n.AppText
+
 import android.content.Context
 import android.content.Intent
 import android.content.pm.ApplicationInfo
@@ -17,7 +21,7 @@ class ProfileAccess(private val context: Context, private val shizuku: ShizukuMa
     fun ownIdentity(pkg: String): AppIdentity {
         val serial = context.getSystemService(UserManager::class.java)
             .getSerialNumberForUser(Process.myUserHandle())
-        check(serial >= 0) { "Cannot identify current Android user" }
+        check(serial >= 0) { AppText.get(R.string.text_cannot_identify_current_android_user) }
         return AppIdentity(pkg, ownUserId, serial)
     }
     fun identity(key: String): AppIdentity =
@@ -30,7 +34,7 @@ class ProfileAccess(private val context: Context, private val shizuku: ShizukuMa
         val um = shizuku.asInterface("android.os.IUserManager", "user")
         val getUsers = um.javaClass.methods.filter { method ->
             method.name == "getUsers" && method.parameterTypes.all { it == Boolean::class.javaPrimitiveType }
-        }.minByOrNull { it.parameterCount } ?: error("Android user discovery API unavailable")
+        }.minByOrNull { it.parameterCount } ?: error(AppText.get(R.string.text_android_user_discovery_api_unavailable))
         val users = getUsers.invoke(um, *Array<Any>(getUsers.parameterCount) { true })
         return (users as List<*>).map { item ->
             val info = requireNotNull(item)
@@ -58,10 +62,10 @@ class ProfileAccess(private val context: Context, private val shizuku: ShizukuMa
         val profile = profiles().singleOrNull { it.userId == target.userId && it.serial == target.serial }
             ?: error(context.getString(sgnv.anubis.app.R.string.profile_removed_error, target.userId, target.serial))
         check(!requireActive || profile.state == ProfileState.ACTIVE) {
-            context.getString(sgnv.anubis.app.R.string.profile_unavailable_error, profile.name, profile.state.name)
+            context.getString(sgnv.anubis.app.R.string.profile_unavailable_error, sgnv.anubis.app.i18n.ProfileLabels.label(profile, ownUserId), sgnv.anubis.app.i18n.ProfileLabels.state(profile.state))
         }
         check(!requireActive || !profile.shellRestricted) {
-            context.getString(sgnv.anubis.app.R.string.profile_shell_access_error, profile.name, profile.userId)
+            context.getString(sgnv.anubis.app.R.string.profile_shell_access_error, sgnv.anubis.app.i18n.ProfileLabels.label(profile, ownUserId), profile.userId)
         }
         return profile
     }
@@ -71,7 +75,7 @@ class ProfileAccess(private val context: Context, private val shizuku: ShizukuMa
     fun applications(profile: AndroidProfile): List<ApplicationInfo> {
         val service = pm()
         val slice = call(service, "getInstalledApplications", flags(PackageManager.MATCH_DISABLED_COMPONENTS), profile.userId)
-            ?: error("Package query returned no result")
+            ?: error(AppText.get(R.string.text_package_query_returned_no_result))
         @Suppress("UNCHECKED_CAST")
         return call(slice, "getList") as List<ApplicationInfo>
     }
@@ -79,7 +83,7 @@ class ProfileAccess(private val context: Context, private val shizuku: ShizukuMa
         validate(target, requireActive = false)
         return call(pm(), "getApplicationInfo", target.packageName,
             flags(PackageManager.MATCH_DISABLED_COMPONENTS), target.userId) as? ApplicationInfo
-            ?: error("Application is not installed in profile ${target.userId}")
+            ?: error(AppText.get(R.string.text_application_is_not_installed_in_profile, target.userId))
     }
     fun enabledState(target: AppIdentity): Int {
         validate(target)
@@ -88,52 +92,56 @@ class ProfileAccess(private val context: Context, private val shizuku: ShizukuMa
     fun setEnabled(target: AppIdentity, state: Int) {
         validate(target)
         call(pm(), "setApplicationEnabledSetting", target.packageName, state, 0, target.userId, "com.android.shell")
-        check(enabledState(target) == state) { "Android did not apply package state for ${target.key}" }
+        check(enabledState(target) == state) { AppText.get(R.string.text_android_did_not_apply_package_state_for, target.key) }
     }
     private fun resolve(intent: Intent, userId: Int): List<ResolveInfo> {
         val slice = call(pm(), "queryIntentActivities", intent, null,
-            flags(0), userId) ?: error("Cannot resolve activity")
+            flags(0), userId) ?: error(AppText.get(R.string.text_cannot_resolve_activity))
         @Suppress("UNCHECKED_CAST")
         return call(slice, "getList") as List<ResolveInfo>
     }
     fun ensureSafeToFreeze(target: AppIdentity, allowIdleVpnClient: Boolean = false) {
         val info = application(target)
-        check(info.flags and ApplicationInfo.FLAG_SYSTEM == 0) { "System applications are protected" }
-        check(target.packageName != context.packageName && target.packageName != SHIZUKU_PACKAGE) { "Protected application" }
-        check(!sgnv.anubis.app.data.NeverRestrictApps.isNeverRestrict(target.packageName)) { "Critical application is protected" }
-        check(allowIdleVpnClient || !sgnv.anubis.app.policy.FreezeSafetyPolicy.isProtected(target.packageName)) { "Protected application" }
+        check(info.flags and ApplicationInfo.FLAG_SYSTEM == 0) { AppText.get(R.string.text_system_applications_are_protected) }
+        check(target.packageName != context.packageName && target.packageName != SHIZUKU_PACKAGE) { AppText.get(R.string.text_protected_application) }
+        check(!sgnv.anubis.app.data.NeverRestrictApps.isNeverRestrict(target.packageName)) { AppText.get(R.string.text_critical_application_is_protected) }
+        check(allowIdleVpnClient || !sgnv.anubis.app.policy.FreezeSafetyPolicy.isProtected(target.packageName)) { AppText.get(R.string.text_protected_application) }
         val vpn = sgnv.anubis.app.settings.AppSettings.loadSelectedVpnClient(context).packageName
         val activeVpn = (context.applicationContext as sgnv.anubis.app.AnubisApp).vpnClientManager.activeVpnPackage.value
-        check(target.packageName != activeVpn) { "Active VPN client is protected" }
-        check(allowIdleVpnClient || target.packageName != vpn) { "Selected VPN client is protected" }
+        check(target.packageName != activeVpn) { AppText.get(R.string.text_active_vpn_client_is_protected) }
+        check(allowIdleVpnClient || target.packageName != vpn) { AppText.get(R.string.text_selected_vpn_client_is_protected) }
         val dpm = shizuku.asInterface("android.app.admin.IDevicePolicyManager", "device_policy")
         val owner = call(dpm, "getProfileOwnerAsUser", target.userId) as? android.content.ComponentName
-        check(owner?.packageName != target.packageName) { "Profile owner is protected" }
+        check(owner?.packageName != target.packageName) { AppText.get(R.string.text_profile_owner_is_protected) }
         val home = Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME)
-        check(resolve(home, target.userId).none { it.activityInfo.packageName == target.packageName }) { "Launcher is protected" }
+        check(resolve(home, target.userId).none { it.activityInfo.packageName == target.packageName }) { AppText.get(R.string.text_launcher_is_protected) }
     }
     /** Shell can read the per-user VPN summary, while CONTROL_VPN Binder calls are denied. */
     suspend fun hasVpn(target: AppIdentity): Boolean {
         validate(target, requireActive = false)
-        check(shizuku.awaitUserService(3000)) { "Shizuku diagnostic service unavailable" }
+        check(shizuku.awaitUserService(3000)) { AppText.get(R.string.text_shizuku_diagnostic_service_unavailable) }
         val result = kotlinx.coroutines.withTimeoutOrNull(5000) {
             while (true) {
                 val dump = shizuku.runCommandWithOutput("dumpsys", "vpn_management")
-                    ?: error("Cannot verify target profile VPN state")
-                check(!dump.startsWith("ERROR:")) { "Cannot verify target profile VPN state" }
+                    ?: error(AppText.get(R.string.text_cannot_verify_target_profile_vpn_state))
+                check(!dump.startsWith("ERROR:")) { AppText.get(R.string.text_cannot_verify_target_profile_vpn_state) }
                 try {
                     return@withTimeoutOrNull sgnv.anubis.app.vpn.ProfileVpnSnapshot.activeType(dump, target.userId) >= 0
                 } catch (e: sgnv.anubis.app.vpn.ProfileVpnSnapshot.MissingProfile) {
                     // User-unlocked can precede VPN-manager initialization after quiet mode.
                     kotlinx.coroutines.delay(200)
+                } catch (e: IllegalStateException) {
+                    error(AppText.get(R.string.text_cannot_verify_target_profile_vpn_state))
+                } catch (e: IllegalArgumentException) {
+                    error(AppText.get(R.string.text_cannot_verify_target_profile_vpn_state))
                 }
             }
             @Suppress("UNREACHABLE_CODE") false
         }
-        return result ?: error("Android has not initialized VPN state for profile ${target.userId}; retry after it finishes starting")
+        return result ?: error(AppText.get(R.string.text_android_has_not_initialized_vpn_state_for_profile_retry_after_it_, target.userId))
     }    suspend fun setQuietMode(userId: Int, serial: Long, paused: Boolean) = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
         fun profile() = profiles().singleOrNull { it.userId == userId && it.serial == serial }
-            ?: error("Profile removed or replaced: $userId/$serial")
+            ?: error(AppText.get(R.string.text_profile_removed_or_replaced, userId, serial))
         val before = profile()
         check(before.type.contains("MANAGED") && userId != ownUserId)
         val um = shizuku.asInterface("android.os.IUserManager", "user")
@@ -158,11 +166,11 @@ class ProfileAccess(private val context: Context, private val shizuku: ShizukuMa
 
     fun launch(target: AppIdentity) {
         val profile = validate(target, requireActive = false)
-        check(profile.state == ProfileState.ACTIVE) { context.getString(sgnv.anubis.app.R.string.profile_unavailable_error, profile.name, profile.state.name) }
+        check(profile.state == ProfileState.ACTIVE) { context.getString(sgnv.anubis.app.R.string.profile_unavailable_error, sgnv.anubis.app.i18n.ProfileLabels.label(profile, ownUserId), sgnv.anubis.app.i18n.ProfileLabels.state(profile.state)) }
         val user = android.os.UserHandle.getUserHandleForUid(target.userId * 100_000)
         val launcher = context.getSystemService(android.content.pm.LauncherApps::class.java)
         val activity = launcher.getActivityList(target.packageName, user).firstOrNull()
-            ?: error("No available launcher activity in target profile ${target.userId}. Check its existing app manager.")
+            ?: error(AppText.get(R.string.text_no_available_launcher_activity_in_target_profile_check_its_existi, target.userId))
         launcher.startMainActivity(activity.componentName, user, null, null)
     }
 }

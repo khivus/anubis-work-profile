@@ -1,5 +1,7 @@
 package sgnv.anubis.app.ui.screens
 
+import sgnv.anubis.app.i18n.AppText
+
 import android.content.Intent
 import androidx.core.net.toUri
 import androidx.compose.animation.animateColorAsState
@@ -240,8 +242,8 @@ fun HomeScreen(
                         when {
                             vpnActive && activeVpnClient != null -> "VPN: ${activeVpnClient!!.fullDisplayName}"
                             vpnActive && activeVpnPackage != null -> "VPN: $activeVpnPackage"
-                            vpnActive -> "VPN активен"
-                            else -> "VPN выключен"
+                            vpnActive -> AppText.get(R.string.text_vpn_is_on)
+                            else -> AppText.get(R.string.text_vpn_is_off)
                         },
                         style = MaterialTheme.typography.bodySmall,
                         color = if (isEnabled || isTransitioning) Color.White.copy(alpha = 0.8f)
@@ -338,12 +340,12 @@ fun HomeScreen(
                         when (shizukuStatus) {
                             ShizukuStatus.NOT_INSTALLED -> Button(onClick = {
                                 context.startActivity(Intent(Intent.ACTION_VIEW, "https://shizuku.rikka.app/download/".toUri()))
-                            }) { Text("Скачать") }
+                            }) { Text(AppText.get(R.string.text_download)) }
                             ShizukuStatus.NOT_RUNNING -> Button(onClick = {
                                 val launch = context.packageManager.getLaunchIntentForPackage(SHIZUKU_PACKAGE)
                                 if (launch != null) context.startActivity(launch)
-                            }) { Text("Открыть Shizuku") }
-                            ShizukuStatus.NO_PERMISSION -> Button(onClick = { viewModel.requestShizukuPermission() }) { Text("Разрешить") }
+                            }) { Text(AppText.get(R.string.text_open_shizuku)) }
+                            ShizukuStatus.NO_PERMISSION -> Button(onClick = { viewModel.requestShizukuPermission() }) { Text(AppText.get(R.string.text_allow)) }
                             ShizukuStatus.READY -> Unit // unreachable
                         }
                     }
@@ -395,15 +397,15 @@ fun HomeScreen(
                 // full info + refresh.
                 val ni = networkInfo
                 val pillText = when {
-                    networkLoading -> "Проверяем..."
+                    networkLoading -> AppText.get(R.string.text_checking)
                     ni != null -> {
                         val parts = buildList {
-                            if (ni.pingMs > 0) add("${ni.pingMs} мс")
+                            if (ni.pingMs > 0) add(AppText.get(R.string.text_ms, ni.pingMs))
                             if (ni.country.isNotBlank()) add(ni.country)
                         }
-                        parts.joinToString(" · ").ifEmpty { "Сеть" }
+                        parts.joinToString(" · ").ifEmpty { AppText.get(R.string.text_network) }
                     }
-                    else -> "Проверить сеть"
+                    else -> AppText.get(R.string.text_check_network)
                 }
                 Row(
                     modifier = Modifier
@@ -477,8 +479,8 @@ fun HomeScreen(
         // App groups
             Spacer(Modifier.height(16.dp))
             AppGroupSection(
-                title = "Без VPN + уведомления",
-                subtitle = "Заморожены при VPN, активны и шлют уведомления без VPN",
+                title = AppText.get(R.string.text_no_vpn_notifications),
+                subtitle = AppText.get(R.string.text_frozen_with_vpn_restored_without_vpn_to_receive_notifications),
                 apps = localAutoUnfreezeApps,
                 tintColor = MaterialTheme.colorScheme.secondary,
                 viewModel = viewModel,
@@ -492,8 +494,8 @@ fun HomeScreen(
 
             Spacer(Modifier.height(16.dp))
             AppGroupSection(
-                title = "Без VPN",
-                subtitle = "Изолированы от VPN. Нажмите для запуска без VPN",
+                title = AppText.get(R.string.text_no_vpn),
+                subtitle = AppText.get(R.string.text_tap_to_open_without_vpn),
                 apps = localApps,
                 tintColor = MaterialTheme.colorScheme.error,
                 viewModel = viewModel,
@@ -507,8 +509,8 @@ fun HomeScreen(
 
             Spacer(Modifier.height(16.dp))
             AppGroupSection(
-                title = "Запуск с VPN",
-                subtitle = "Нажмите для запуска через VPN",
+                title = AppText.get(R.string.text_launch_with_vpn),
+                subtitle = AppText.get(R.string.text_tap_to_open_through_vpn),
                 apps = launchVpnApps,
                 tintColor = MaterialTheme.colorScheme.primary,
                 viewModel = viewModel,
@@ -522,8 +524,8 @@ fun HomeScreen(
 
             Spacer(Modifier.height(16.dp))
             AppGroupSection(
-                title = "Только VPN",
-                subtitle = "Заморожены без VPN. Нажмите для запуска через VPN",
+                title = AppText.get(R.string.text_vpn_only),
+                subtitle = AppText.get(R.string.text_frozen_without_vpn_tap_to_open_through_vpn),
                 apps = vpnOnlyApps,
                 tintColor = MaterialTheme.colorScheme.tertiary,
                 viewModel = viewModel,
@@ -553,13 +555,13 @@ fun HomeScreen(
                 ) {
                     Column(modifier = Modifier.weight(1f)) {
                         Text(
-                            "Что-то пошло не так?",
+                            AppText.get(R.string.text_need_recovery),
                             style = MaterialTheme.typography.titleSmall,
                             fontWeight = FontWeight.Bold,
                             color = MaterialTheme.colorScheme.onErrorContainer
                         )
                         Text(
-                            "Разморозить приложения и очистить группы",
+                            AppText.get(R.string.text_restore_applications_and_clear_groups),
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onErrorContainer
                         )
@@ -581,26 +583,26 @@ fun HomeScreen(
         val ni = networkInfo
         androidx.compose.material3.AlertDialog(
             onDismissRequest = { showNetworkDialog = false },
-            title = { Text("Сеть") },
+            title = { Text(AppText.get(R.string.text_network)) },
             text = {
                 Column {
                     when {
                         networkLoading -> Text(
-                            "Проверяем соединение...",
+                            AppText.get(R.string.text_checking_connection),
                             style = MaterialTheme.typography.bodyMedium,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
                         ni != null -> {
-                            if (ni.pingMs > 0) InfoRow("Ping", "${ni.pingMs} мс")
+                            if (ni.pingMs > 0) InfoRow(stringResource(R.string.network_latency), AppText.get(R.string.text_ms, ni.pingMs))
                             if (ni.country.isNotBlank()) {
                                 val loc = if (ni.city.isNotBlank()) "${ni.country}, ${ni.city}" else ni.country
-                                InfoRow("Локация", loc)
+                                InfoRow(AppText.get(R.string.text_location), loc)
                             }
                             if (ni.ip.isNotBlank()) InfoRow("IP", ni.ip)
-                            if (ni.org.isNotBlank()) InfoRow("Провайдер", ni.org)
+                            if (ni.org.isNotBlank()) InfoRow(AppText.get(R.string.text_provider), ni.org)
                         }
                         else -> Text(
-                            "Нажмите «Обновить», чтобы проверить соединение.",
+                            AppText.get(R.string.text_tap_refresh_to_check_the_connection),
                             style = MaterialTheme.typography.bodyMedium,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
@@ -611,10 +613,10 @@ fun HomeScreen(
                 TextButton(
                     onClick = { viewModel.refreshNetworkInfo() },
                     enabled = !networkLoading
-                ) { Text("Обновить") }
+                ) { Text(AppText.get(R.string.text_refresh)) }
             },
             dismissButton = {
-                TextButton(onClick = { showNetworkDialog = false }) { Text("Закрыть") }
+                TextButton(onClick = { showNetworkDialog = false }) { Text(AppText.get(R.string.text_close)) }
             }
         )
     }
@@ -624,21 +626,21 @@ fun HomeScreen(
         val context = LocalContext.current
         androidx.compose.material3.AlertDialog(
             onDismissRequest = { viewModel.dismissDangerousAppWarning() },
-            title = { Text("Обнаружено опасное приложение", fontWeight = FontWeight.Bold) },
+            title = { Text(AppText.get(R.string.text_potentially_unsafe_application_detected), fontWeight = FontWeight.Bold) },
             text = {
-                Text("На устройстве установлен клиент Telega (ru.dahl.messenger). " +
-                    "Это приложение перехватывает шифрование Telegram, подменяя серверы и ключи RSA. " +
-                    "Все ваши сообщения могут быть прочитаны третьими лицами.\n\n" +
-                    "Настоятельно рекомендуем удалить Telega и завершить сессию в настройках Telegram.")
+                Text(AppText.get(R.string.text_telega_ru_dahl_messenger_is_installed_on_this_device) +
+                    AppText.get(R.string.text_this_application_substitutes_telegram_servers_and_rsa_keys) +
+                    AppText.get(R.string.text_your_messages_may_be_accessible_to_third_parties_n_n) +
+                    AppText.get(R.string.text_we_recommend_uninstalling_telega_and_ending_its_session_in_telegr))
             },
             confirmButton = {
                 TextButton(onClick = {
                     context.startActivity(Intent(Intent.ACTION_VIEW, url.toUri()))
                     viewModel.dismissDangerousAppWarning()
-                }) { Text("Подробнее") }
+                }) { Text(AppText.get(R.string.text_learn_more)) }
             },
             dismissButton = {
-                TextButton(onClick = { viewModel.dismissDangerousAppWarning() }) { Text("Закрыть") }
+                TextButton(onClick = { viewModel.dismissDangerousAppWarning() }) { Text(AppText.get(R.string.text_close)) }
             }
         )
     }
@@ -653,21 +655,21 @@ fun HomeScreen(
         }
         androidx.compose.material3.AlertDialog(
             onDismissRequest = { viewModel.dismissManualUnfreezeWarning() },
-            title = { Text("Разморозить под VPN?") },
+            title = { Text(AppText.get(R.string.text_restore_while_vpn_is_on)) },
             text = {
                 Text(
-                    "«$label» в группе «Без VPN». Если разморозить сейчас, " +
-                    "приложение запустится через активный VPN — это противоречит цели изоляции.\n\n" +
-                    "Лучше сначала выключить VPN, затем работать с приложением."
+                    AppText.get(R.string.text_belongs_to_no_vpn_if_restored_now, label) +
+                    AppText.get(R.string.text_it_may_run_while_vpn_is_active_contrary_to_its_group_policy_n_n) +
+                    AppText.get(R.string.text_disconnect_vpn_before_using_the_application)
                 )
             },
             confirmButton = {
                 TextButton(onClick = { viewModel.confirmManualUnfreeze() }) {
-                    Text("Всё равно разморозить", color = MaterialTheme.colorScheme.error)
+                    Text(AppText.get(R.string.text_restore_anyway), color = MaterialTheme.colorScheme.error)
                 }
             },
             dismissButton = {
-                TextButton(onClick = { viewModel.dismissManualUnfreezeWarning() }) { Text("Отмена") }
+                TextButton(onClick = { viewModel.dismissManualUnfreezeWarning() }) { Text(AppText.get(R.string.text_cancel)) }
             }
         )
     }
@@ -716,7 +718,7 @@ fun HomeScreen(
                         Text(label, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
                         Text(pkg, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                         Text(
-                            if (isFrozen) "Заморожено" else "Активно",
+                            if (isFrozen) AppText.get(R.string.text_frozen) else AppText.get(R.string.text_active),
                             style = MaterialTheme.typography.labelSmall,
                             color = if (isFrozen) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.primary
                         )
@@ -730,28 +732,28 @@ fun HomeScreen(
                 // through groups by tap on the home tile.
                 val currentGroup = remember(pkg, frozenVersion) { viewModel.getAppGroup(pkg) }
                 Text(
-                    "Группа",
+                    AppText.get(R.string.text_group),
                     style = MaterialTheme.typography.labelMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     modifier = Modifier.padding(start = 12.dp, top = 12.dp, bottom = 4.dp)
                 )
                 GroupSelectionRow(
-                    label = "Без VPN",
+                    label = AppText.get(R.string.text_no_vpn),
                     selected = currentGroup == AppGroup.LOCAL,
                     onClick = { viewModel.setAppGroup(pkg, AppGroup.LOCAL); dismissMenuSheet() }
                 )
                 GroupSelectionRow(
-                    label = "Без VPN + уведомления",
+                    label = AppText.get(R.string.text_no_vpn_notifications),
                     selected = currentGroup == AppGroup.LOCAL_AUTO_UNFREEZE,
                     onClick = { viewModel.setAppGroup(pkg, AppGroup.LOCAL_AUTO_UNFREEZE); dismissMenuSheet() }
                 )
                 GroupSelectionRow(
-                    label = "Только VPN",
+                    label = AppText.get(R.string.text_vpn_only),
                     selected = currentGroup == AppGroup.VPN_ONLY,
                     onClick = { viewModel.setAppGroup(pkg, AppGroup.VPN_ONLY); dismissMenuSheet() }
                 )
                 GroupSelectionRow(
-                    label = "Запуск с VPN",
+                    label = AppText.get(R.string.text_launch_with_vpn),
                     selected = currentGroup == AppGroup.LAUNCH_VPN,
                     onClick = { viewModel.setAppGroup(pkg, AppGroup.LAUNCH_VPN); dismissMenuSheet() }
                 )
@@ -760,12 +762,12 @@ fun HomeScreen(
 
                 // Actions
                 BottomSheetAction(
-                    text = if (isFrozen) "Разморозить" else "Заморозить",
+                    text = if (isFrozen) AppText.get(R.string.text_restore) else AppText.get(R.string.text_freeze),
                     onClick = { viewModel.requestToggleAppFrozen(pkg); dismissMenuSheet() }
                 )
 
                 BottomSheetAction(
-                    text = "Создать ярлык на рабочий стол",
+                    text = AppText.get(R.string.text_create_home_screen_shortcut),
                     onClick = {
                         viewModel.createShortcut(pkg)
                         dismissMenuSheet()
@@ -773,7 +775,7 @@ fun HomeScreen(
                 )
 
                 BottomSheetAction(
-                    text = "Убрать из группы",
+                    text = AppText.get(R.string.text_remove_from_group),
                     onClick = {
                         viewModel.removeFromGroup(pkg)
                         dismissMenuSheet()
@@ -875,7 +877,7 @@ private fun AppGroupSection(
         IconButton(onClick = onAdd) {
             Icon(
                 Icons.Default.Add,
-                contentDescription = "Добавить приложение",
+                contentDescription = AppText.get(R.string.text_add_application),
                 tint = tintColor
             )
         }

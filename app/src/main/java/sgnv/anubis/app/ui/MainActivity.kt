@@ -1,5 +1,9 @@
 package sgnv.anubis.app.ui
 
+import sgnv.anubis.app.R
+
+import sgnv.anubis.app.i18n.AppText
+
 import android.os.Bundle
 import android.widget.Toast
 import androidx.activity.ComponentActivity
@@ -52,6 +56,10 @@ class MainActivity : ComponentActivity() {
         }
     }
 
+    override fun attachBaseContext(base: android.content.Context) {
+        super.attachBaseContext(sgnv.anubis.app.i18n.AppLanguage.wrap(base))
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         setTheme(sgnv.anubis.app.R.style.Theme_Anubis)
         super.onCreate(savedInstanceState)
@@ -93,13 +101,13 @@ class MainActivity : ComponentActivity() {
                                 selected = selectedTab == 0,
                                 onClick = { selectTab(0) },
                                 icon = { Icon(Icons.Default.Home, contentDescription = null) },
-                                label = { Text("Главная") }
+                                label = { Text(AppText.get(R.string.text_home)) }
                             )
                             NavigationBarItem(
                                 selected = selectedTab == 1,
                                 onClick = { selectTab(1) },
                                 icon = { Icon(Icons.Default.List, contentDescription = null) },
-                                label = { Text("Приложения") }
+                                label = { Text(AppText.get(R.string.text_applications)) }
                             )
                             NavigationBarItem(
                                 selected = selectedTab == 2,
@@ -111,7 +119,7 @@ class MainActivity : ComponentActivity() {
                                 selected = selectedTab == 3,
                                 onClick = { selectTab(3) },
                                 icon = { Icon(Icons.Default.Settings, contentDescription = null) },
-                                label = { Text("Настройки") }
+                                label = { Text(AppText.get(R.string.text_settings)) }
                             )
                         }
                     }

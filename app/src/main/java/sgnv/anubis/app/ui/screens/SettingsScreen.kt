@@ -1,5 +1,7 @@
 package sgnv.anubis.app.ui.screens
 
+import sgnv.anubis.app.i18n.AppText
+
 import android.content.Intent
 import android.net.Uri
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -63,12 +65,27 @@ fun SettingsScreen(
             .verticalScroll(rememberScrollState())
             .padding(16.dp)
     ) {
-        Text("Настройки", style = typography.headlineSmall, fontWeight = FontWeight.Bold)
+        Text(AppText.get(R.string.text_settings), style = typography.headlineSmall, fontWeight = FontWeight.Bold)
 
         Spacer(Modifier.height(24.dp))
 
+        val languageContext = LocalContext.current
+        val activity = generateSequence(languageContext as android.content.Context?) {
+            (it as? android.content.ContextWrapper)?.baseContext
+        }.filterIsInstance<android.app.Activity>().firstOrNull()
+        Text(stringResource(R.string.settings_language), style = typography.titleMedium, fontWeight = FontWeight.Bold)
+        Spacer(Modifier.height(8.dp))
+        val selectedLanguage = sgnv.anubis.app.i18n.AppLanguage.selected(languageContext)
+        androidx.compose.material3.TabRow(selectedTabIndex = if (selectedLanguage == "ru") 0 else 1) {
+            listOf("ru" to "Русский", "en" to "English").forEach { (tag, label) ->
+                androidx.compose.material3.Tab(selected = selectedLanguage == tag,
+                    onClick = { activity?.let { sgnv.anubis.app.i18n.AppLanguage.set(it, tag) } },
+                    text = { Text(label) })
+            }
+        }
+        Spacer(Modifier.height(24.dp))
         // Background monitoring
-        Text("Мониторинг", style = typography.titleMedium, fontWeight = FontWeight.Bold)
+        Text(AppText.get(R.string.text_monitoring), style = typography.titleMedium, fontWeight = FontWeight.Bold)
         Spacer(Modifier.height(8.dp))
 
         val bgMonitoring by viewModel.backgroundMonitoring.collectAsState()
@@ -81,12 +98,12 @@ fun SettingsScreen(
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Column(modifier = Modifier.weight(1f)) {
-                    Text("Фоновый мониторинг VPN", style = typography.bodyMedium)
+                    Text(AppText.get(R.string.text_background_vpn_monitoring), style = typography.bodyMedium)
                     Text(
-                        "Постоянное уведомление, чтобы Android не выгружал Anubis из памяти. " +
-                            "Без него реакции на включение/выключение VPN могут срабатывать с задержкой " +
-                            "или не срабатывать вовсе, пока приложение закрыто. Отключать реакции — " +
-                            "это «Приостановить Anubis» ниже, не этот переключатель.",
+                        AppText.get(R.string.text_keeps_anubis_running_through_an_ongoing_notification) +
+                            AppText.get(R.string.text_without_it_vpn_state_changes_may_be_handled_late) +
+                            AppText.get(R.string.text_or_missed_while_the_application_is_closed_to_pause_reactions) +
+                            AppText.get(R.string.text_use_pause_anubis_below),
                         style = typography.bodySmall,
                         color = colorScheme.onSurfaceVariant
                     )
@@ -297,9 +314,9 @@ fun SettingsScreen(
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Column(modifier = Modifier.weight(1f)) {
-                    Text("Экспорт настроек", style = typography.bodyLarge, fontWeight = FontWeight.Medium)
+                    Text(AppText.get(R.string.text_export_configuration), style = typography.bodyLarge, fontWeight = FontWeight.Medium)
                     Text(
-                        "Сохранить группы и настройки в JSON-файл",
+                        AppText.get(R.string.text_save_groups_and_settings_to_a_json_file),
                         style = typography.bodySmall,
                         color = colorScheme.onSurfaceVariant
                     )
@@ -325,9 +342,9 @@ fun SettingsScreen(
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Column(modifier = Modifier.weight(1f)) {
-                    Text("Импорт настроек", style = typography.bodyLarge, fontWeight = FontWeight.Medium)
+                    Text(AppText.get(R.string.text_import_configuration), style = typography.bodyLarge, fontWeight = FontWeight.Medium)
                     Text(
-                        "Восстановить группы и настройки из файла",
+                        AppText.get(R.string.text_restore_groups_and_settings_from_a_file),
                         style = typography.bodySmall,
                         color = colorScheme.onSurfaceVariant
                     )
@@ -343,12 +360,12 @@ fun SettingsScreen(
         pendingImportUri?.let { uri ->
             AlertDialog(
                 onDismissRequest = { pendingImportUri = null },
-                title = { Text("Импорт настроек") },
+                title = { Text(AppText.get(R.string.text_import_configuration)) },
                 text = {
                     Text(
-                        "«Заменить» очистит текущие группы и применит импортируемую конфигурацию. " +
-                            "«Объединить» добавит из файла только те приложения, которых ещё нет в группах. " +
-                            "Настройки в обоих режимах применяются из файла."
+                        AppText.get(R.string.text_replace_clears_the_current_groups_and_applies_the_imported_config) +
+                            AppText.get(R.string.text_merge_adds_only_applications_that_are_not_already_assigned) +
+                            AppText.get(R.string.text_both_modes_apply_settings_from_the_file)
                     )
                 },
                 confirmButton = {
@@ -356,15 +373,15 @@ fun SettingsScreen(
                         TextButton(onClick = {
                             viewModel.importConfig(uri, ImportMode.MERGE)
                             pendingImportUri = null
-                        }) { Text("Объединить") }
+                        }) { Text(AppText.get(R.string.text_merge)) }
                         TextButton(onClick = {
                             viewModel.importConfig(uri, ImportMode.REPLACE)
                             pendingImportUri = null
-                        }) { Text("Заменить") }
+                        }) { Text(AppText.get(R.string.text_replace)) }
                     }
                 },
                 dismissButton = {
-                    TextButton(onClick = { pendingImportUri = null }) { Text("Отмена") }
+                    TextButton(onClick = { pendingImportUri = null }) { Text(AppText.get(R.string.text_cancel)) }
                 }
             )
         }
@@ -405,14 +422,14 @@ fun SettingsScreen(
         Spacer(Modifier.height(24.dp))
 
         // About
-        Text("О приложении", style = typography.titleMedium, fontWeight = FontWeight.Bold)
+        Text(AppText.get(R.string.text_about), style = typography.titleMedium, fontWeight = FontWeight.Bold)
         Spacer(Modifier.height(8.dp))
         Card(modifier = Modifier.fillMaxWidth()) {
             Column(modifier = Modifier.padding(16.dp)) {
                 Text("Anubis v${sgnv.anubis.app.BuildConfig.VERSION_NAME}",
                     style = typography.bodyLarge, fontWeight = FontWeight.Bold)
                 Text(
-                    "Управляет группами приложений и VPN-подключением. Изолирует приложения по группам для контроля сетевого доступа.",
+                    AppText.get(R.string.text_manages_application_groups_and_vpn_connections_to_control_when_ap),
                     style = typography.bodySmall,
                     color = colorScheme.onSurfaceVariant
                 )
@@ -429,9 +446,9 @@ fun SettingsScreen(
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     Column(modifier = Modifier.weight(1f)) {
-                        Text("Проверять обновления", style = typography.bodyMedium)
+                        Text(AppText.get(R.string.text_check_for_updates), style = typography.bodyMedium)
                         Text(
-                            "Автоматическая проверка при запуске",
+                            AppText.get(R.string.text_check_automatically_at_startup),
                             style = typography.bodySmall,
                             color = colorScheme.onSurfaceVariant
                         )
@@ -451,9 +468,9 @@ fun SettingsScreen(
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         Column(modifier = Modifier.weight(1f)) {
-                            Text("Включая бета-версии", style = typography.bodyMedium)
+                            Text(AppText.get(R.string.text_include_beta_versions), style = typography.bodyMedium)
                             Text(
-                                "Получать уведомления о pre-release сборках",
+                                AppText.get(R.string.text_notify_about_prerelease_builds),
                                 style = typography.bodySmall,
                                 color = colorScheme.onSurfaceVariant
                             )
@@ -473,14 +490,14 @@ fun SettingsScreen(
                         enabled = !updateCheckInProgress
                     ) {
                         Text(
-                            if (updateCheckInProgress) "Проверка..." else "Проверить сейчас",
+                            if (updateCheckInProgress) AppText.get(R.string.text_checking_2) else AppText.get(R.string.text_check_now),
                             style = typography.labelMedium
                         )
                     }
                     updateInfo?.let { info ->
                         if (!info.isUpdateAvailable) {
                             Text(
-                                "У вас последняя версия",
+                                AppText.get(R.string.text_you_have_the_latest_version),
                                 style = typography.bodySmall,
                                 color = colorScheme.onSurfaceVariant
                             )

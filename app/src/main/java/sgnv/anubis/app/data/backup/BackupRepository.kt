@@ -1,5 +1,9 @@
 package sgnv.anubis.app.data.backup
 
+import sgnv.anubis.app.R
+
+import sgnv.anubis.app.i18n.AppText
+
 import android.content.Context
 import android.content.SharedPreferences
 import androidx.core.content.edit
@@ -58,7 +62,7 @@ class BackupRepository(
         val warnings = parseWarnings.toMutableList()
         val canonicalGroups = try {
             backup.groups.mapValues { (_, packages) -> packages.map { appRepository.canonicalKey(it) } }
-        } catch (e: Exception) { return Result.failure(IllegalArgumentException("Invalid profile identity in backup", e)) }
+        } catch (e: Exception) { return Result.failure(IllegalArgumentException(AppText.get(R.string.text_invalid_profile_identity_in_backup), e)) }
 
         // Validate policy conflicts before replacing any existing group assignments.
         try {

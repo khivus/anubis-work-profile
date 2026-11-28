@@ -1,5 +1,9 @@
 package sgnv.anubis.app.service
 
+import sgnv.anubis.app.R
+
+import sgnv.anubis.app.i18n.AppText
+
 import android.app.Service
 import android.content.Context
 import android.content.Intent
@@ -58,7 +62,7 @@ class StealthWidgetService : Service() {
 
         StealthWidgetProvider.updateAllWidgets(
             this,
-            if (willBeActive) "Замораживаю..." else "Отключаю VPN...",
+            if (willBeActive) AppText.get(R.string.text_freezing) else AppText.get(R.string.text_disconnecting_vpn),
             StealthWidgetProvider.workingColor(this)
         )
 
@@ -86,7 +90,7 @@ class StealthWidgetService : Service() {
                         if (orchestrator.lastError.value == null) {
                             StealthWidgetProvider.updateAllWidgets(
                                 this@StealthWidgetService,
-                                "Подключаю...",
+                                AppText.get(R.string.text_connecting),
                                 StealthWidgetProvider.workingColor(this@StealthWidgetService)
                             )
                             withTimeoutOrNull(VPN_CONNECT_TIMEOUT_MS) {

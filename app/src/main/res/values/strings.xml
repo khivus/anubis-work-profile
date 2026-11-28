@@ -11,8 +11,8 @@
     <string name="common_reset">Сбросить</string>
     <string name="common_search">Поиск</string>
 
-    <string name="stealth_status_on">Stealth ON</string>
-    <string name="stealth_status_off">Stealth OFF</string>
+    <string name="stealth_status_on">Защита включена</string>
+    <string name="stealth_status_off">Защита отключена</string>
     <string name="vpn_monitor_notification_title">Anubis: мониторинг активен</string>
     <string name="vpn_monitor_notification_text">Автозаморозка при изменении VPN</string>
     <string name="add_app_sheet_critical_title">Критичные приложения в выборе</string>
@@ -44,10 +44,10 @@
     <string name="app_list_legend_desc_vpn_only">Без VPN заморожено. Запуск только через VPN.</string>
     <string name="app_list_legend_label_vpn_only">Только VPN</string>
     <string name="app_list_not_found">Ничего не найдено по запросу \"%1$s\".</string>
-    <string name="app_list_search_placeholder">Название или package</string>
+    <string name="app_list_search_placeholder">Название или имя пакета</string>
     <string name="app_list_sort_group">По группе</string>
     <string name="app_list_sort_name">По названию</string>
-    <string name="app_list_sort_package">По package</string>
+    <string name="app_list_sort_package">По имени пакета</string>
     <string name="app_list_tab_count">(%1$d)</string>
     <string name="app_list_tab_system_label">Системные</string>
     <string name="app_list_tab_user_label">Пользовательские</string>
@@ -71,7 +71,7 @@
     <string name="settings_pause_title">Приостановить Anubis</string>
     <string name="settings_pause_description">Не реагировать на включение/выключение VPN извне. Уже замороженные приложения остаются замороженными — снять можно через «Восстановление» → «Разморозить всё», либо на главном экране разморозить нужные приложения по отдельности.</string>
 
-    <string name="pause_tile_label">Anubis Pause</string>
+    <string name="pause_tile_label">Пауза Anubis</string>
     <string name="pause_widget_label">Anubis: пауза</string>
     <string name="pause_widget_label_active">Anubis активен</string>
 
@@ -143,7 +143,7 @@
     <string name="profile_policy_enable">Включить режим «Весь профиль без VPN»</string>
     <string name="profile_policy_enabled">Весь профиль без VPN — отключить режим</string>
     <string name="profile_policy_summary">Все приложения профиля приостанавливаются перед запуском VPN. После возобновления все доступные приложения могут работать одновременно.</string>
-    <string name="profile_policy_confirmation">Управлять всем профилем %1$s как одной группой «Без VPN»? Профиль будет приостановлен перед запуском VPN и возобновлён после подтверждения отключения VPN. Совместимы только назначения «Без VPN». Скрытые Shelter приложения останутся скрытыми. Профили, приостановленные другими средствами, автоматически не возобновляются.</string>
+    <string name="profile_policy_confirmation">Приостанавливать весь профиль %1$s перед запуском VPN? Все его приложения будут возобновлены вместе после отключения VPN. Поддерживается только группа «Без VPN»; паузы других менеджеров сохраняются.</string>
     <string name="profile_policy_conflict">Режим всего профиля поддерживает только группу «Без VPN». Уберите несовместимые назначения перед включением или сначала отключите режим всего профиля.</string>
     <string name="profile_policy_restore_first">Возобновите профиль через отключение VPN или «Восстановление» перед отключением режима.</string>
     <string name="profile_policy_vpn_active">VPN ещё активен. Профиль остаётся приостановленным.</string>
@@ -152,4 +152,19 @@
     <string name="profile_resume_credentials">Android требует разблокировать профиль или не принял запрос. Возобновите профиль в настройках Android.</string>
     <string name="profile_transition_timeout">Android не подтвердил переход профиля за отведённое время. Журнал восстановления сохранён.</string>
     <string name="profile_policy_wait_for_vpn">Дождитесь завершения запуска VPN перед изменением политики профиля.</string>
+    <string name="profile_main">Основной</string>
+    <string name="profile_work">Рабочий</string>
+    <string name="settings_language">Язык</string>
+    <string name="work_profile_help">У рабочих приложений отдельные данные. Anubis может приостанавливать весь профиль перед запуском VPN и возобновлять его после отключения. Скрытые менеджером приложения останутся скрытыми.</string>
+    <string name="work_profile_control">Приостанавливать рабочий профиль при VPN</string>
+    <string name="notification_channel_vpn">Мониторинг VPN</string>
+    <string name="notification_channel_description">Мониторинг VPN и замороженных приложений</string>
+    <string name="work_profile_restriction">Владелец профиля запрещает замораживать приложения по отдельности.</string>
+    <string name="network_latency">Задержка</string>
+    <string name="work_profile_group_rule">В этом режиме поддерживается только группа «Без VPN».</string>
+    <string name="profile_state_active">активен</string>
+    <string name="profile_state_locked">заблокирован</string>
+    <string name="profile_state_paused">приостановлен</string>
+    <string name="profile_state_unavailable">недоступен</string>
+    <string name="work_home_count">На главной: %1$d</string>
 </resources>

@@ -1,5 +1,9 @@
 package sgnv.anubis.app.ui.screens
 
+import sgnv.anubis.app.R
+
+import sgnv.anubis.app.i18n.AppText
+
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -113,20 +117,20 @@ fun VpnClientScreen(
                     .fillMaxWidth()
                     .focusRequester(focusRequester),
                 singleLine = true,
-                placeholder = { Text("Название или package") },
+                placeholder = { Text(AppText.get(R.string.text_name_or_package)) },
                 keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
                 leadingIcon = {
                     IconButton(onClick = {
                         searchActive = false
                         query = ""
                     }) {
-                        Icon(Icons.Default.Close, contentDescription = "Закрыть поиск")
+                        Icon(Icons.Default.Close, contentDescription = AppText.get(R.string.text_close_search))
                     }
                 },
                 trailingIcon = {
                     if (query.isNotEmpty()) {
                         IconButton(onClick = { query = "" }) {
-                            Icon(Icons.Default.Close, contentDescription = "Очистить")
+                            Icon(Icons.Default.Close, contentDescription = AppText.get(R.string.text_clear))
                         }
                     }
                 }
@@ -138,15 +142,15 @@ fun VpnClientScreen(
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Column(modifier = Modifier.weight(1f)) {
-                    Text("VPN-клиент", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
+                    Text(AppText.get(R.string.text_vpn_client), style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
                     Text(
-                        "Выберите VPN-клиент для управления",
+                        AppText.get(R.string.text_choose_the_vpn_client_to_control),
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
                 }
                 IconButton(onClick = { searchActive = true }) {
-                    Icon(Icons.Default.Search, contentDescription = "Поиск")
+                    Icon(Icons.Default.Search, contentDescription = AppText.get(R.string.text_search))
                 }
             }
         }
@@ -159,7 +163,7 @@ fun VpnClientScreen(
             if (grouped.isEmpty() && otherApps.isEmpty()) {
                 item {
                     Text(
-                        "Ничего не найдено по запросу \"$normalizedQuery\".",
+                        AppText.get(R.string.text_no_matches_for, normalizedQuery),
                         style = MaterialTheme.typography.bodyMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                         modifier = Modifier.fillMaxWidth().padding(vertical = 24.dp)
@@ -238,19 +242,19 @@ fun VpnClientScreen(
                 ) {
                     Column(modifier = Modifier.weight(1f)) {
                         Text(
-                            "Другой клиент",
+                            AppText.get(R.string.text_other_client),
                             style = MaterialTheme.typography.titleMedium,
                             fontWeight = FontWeight.Bold
                         )
                         Text(
-                            "Любое установленное приложение (ручной режим)",
+                            AppText.get(R.string.text_any_installed_application_manual_control),
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
                     }
                     Icon(
                         if (showOtherApps) Icons.Default.KeyboardArrowUp else Icons.Default.KeyboardArrowDown,
-                        contentDescription = if (showOtherApps) "Свернуть" else "Развернуть",
+                        contentDescription = if (showOtherApps) AppText.get(R.string.text_collapse) else AppText.get(R.string.text_expand),
                     )
                 }
                 Spacer(Modifier.height(8.dp))
@@ -271,7 +275,7 @@ fun VpnClientScreen(
                         ) {
                             Column(modifier = Modifier.weight(1f)) {
                                 Text(
-                                    "Выбрано: ${selectedClient.displayName}",
+                                    AppText.get(R.string.text_selected, selectedClient.displayName),
                                     style = MaterialTheme.typography.bodyLarge,
                                     fontWeight = FontWeight.Medium
                                 )
@@ -347,12 +351,12 @@ private fun TunguskaTokenPanel(
             ) {
                 Column(Modifier.weight(1f)) {
                     Text(
-                        "Токен автоматизации",
+                        AppText.get(R.string.text_automation_token),
                         style = MaterialTheme.typography.bodyMedium,
                         fontWeight = FontWeight.Medium,
                     )
                     Text(
-                        if (token.isBlank()) "Не задан" else "Задан",
+                        if (token.isBlank()) AppText.get(R.string.text_not_set) else AppText.get(R.string.text_set),
                         style = MaterialTheme.typography.bodySmall,
                         color = if (token.isBlank()) MaterialTheme.colorScheme.error
                         else MaterialTheme.colorScheme.onSurfaceVariant,
@@ -360,7 +364,7 @@ private fun TunguskaTokenPanel(
                 }
                 Icon(
                     if (expanded) Icons.Default.KeyboardArrowUp else Icons.Default.KeyboardArrowDown,
-                    contentDescription = if (expanded) "Свернуть" else "Развернуть",
+                    contentDescription = if (expanded) AppText.get(R.string.text_collapse) else AppText.get(R.string.text_expand),
                 )
             }
             if (expanded) {
@@ -370,13 +374,13 @@ private fun TunguskaTokenPanel(
                     onValueChange = onTokenChange,
                     modifier = Modifier.fillMaxWidth(),
                     singleLine = true,
-                    label = { Text("Токен") },
-                    placeholder = { Text("Вставьте токен автоматизации Tunguska") },
+                    label = { Text(AppText.get(R.string.text_token)) },
+                    placeholder = { Text(AppText.get(R.string.text_paste_the_tunguska_automation_token)) },
                     visualTransformation = PasswordVisualTransformation(),
                 )
                 Spacer(Modifier.height(8.dp))
                 Text(
-                    "Требуется для команд запуска и остановки Tunguska.",
+                    AppText.get(R.string.text_required_for_tunguska_start_and_stop_commands),
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
@@ -417,11 +421,11 @@ private fun VpnClientTile(
                     else MaterialTheme.colorScheme.onSurface.copy(alpha = 0.38f)
                 )
                 val modeText = when {
-                    !isInstalled -> "Не установлен"
-                    isFrozen -> "Заморожен!"
-                    control.mode == VpnControlMode.SEPARATE -> "Полное управление"
-                    control.mode == VpnControlMode.TOGGLE -> "Авто вкл. / принудит. выкл."
-                    else -> "Ручной режим"
+                    !isInstalled -> AppText.get(R.string.text_not_installed)
+                    isFrozen -> AppText.get(R.string.text_frozen_2)
+                    control.mode == VpnControlMode.SEPARATE -> AppText.get(R.string.text_full_control)
+                    control.mode == VpnControlMode.TOGGLE -> AppText.get(R.string.text_automatic_start_forced_stop)
+                    else -> AppText.get(R.string.text_manual_control)
                 }
                 Text(
                     modeText,

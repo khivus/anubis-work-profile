@@ -24,6 +24,6 @@
         android:textColor="#FFFFFF"
         android:textSize="12sp"
         android:textStyle="bold"
-        android:text="Stealth" />
+        android:text="@string/app_name" />
 
 </LinearLayout>

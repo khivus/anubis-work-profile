@@ -96,15 +96,17 @@ fun AppListScreen(viewModel: MainViewModel, modifier: Modifier = Modifier) {
     val frozenVersion by viewModel.frozenVersion.collectAsState()
     val context = LocalContext.current
     val prefs = remember { context.getSharedPreferences("settings", Context.MODE_PRIVATE) }
-    var profileId by rememberSaveable { mutableStateOf<Int?>(null) }
-    var profileMenu by remember { mutableStateOf(false) }
+    val ownId = android.os.Process.myUid() / 100_000
+    var profileId by rememberSaveable { mutableIntStateOf(ownId) }
+    val selectedProfileId = profileId.takeIf { id -> profiles.any { it.userId == id } } ?: ownId
+    val orderedProfiles = profiles.sortedWith(compareBy({ it.userId != ownId }, { it.userId }))
     var selectedTab by rememberSaveable { mutableIntStateOf(0) }
     var searchActive by rememberSaveable { mutableStateOf(false) }
     var searchQuery by rememberSaveable { mutableStateOf("") }
     var sortBy by rememberSaveable { mutableStateOf(SortBy.PACKAGE) }
     var sortMenuOpen by remember { mutableStateOf(false) }
     var legendExpanded by remember {
-        mutableStateOf(prefs.getBoolean(PREF_APP_LIST_LEGEND_EXPANDED, true))
+        mutableStateOf(prefs.getBoolean(PREF_APP_LIST_LEGEND_EXPANDED, false))
     }
 
     var showAutoWarning by remember { mutableStateOf(false) }
@@ -115,9 +117,11 @@ fun AppListScreen(viewModel: MainViewModel, modifier: Modifier = Modifier) {
 
     val focusRequester = remember { FocusRequester() }
 
-    val userApps = allApps.filter { !it.isSystem }
-    val systemApps = allApps.filter { it.isSystem }
-    val currentList = (when (selectedTab) { 0 -> userApps; 1 -> systemApps; else -> allApps }).filter { profileId == null || it.identity.userId == profileId }
+    val profileApps = allApps.filter { it.identity.userId == selectedProfileId }
+    val userApps = profileApps.filter { !it.isSystem }
+    val systemApps = profileApps.filter { it.isSystem }
+    LaunchedEffect(Unit) { selectedTab = selectedTab.coerceIn(0, 1) }
+    val currentList = if (selectedTab == 0) userApps else systemApps
     val normalizedQuery = searchQuery.trim()
     val filteredList = currentList.filter { app ->
         normalizedQuery.isBlank() ||
@@ -132,16 +136,51 @@ fun AppListScreen(viewModel: MainViewModel, modifier: Modifier = Modifier) {
         )
     }
 
-    val noVpnCount = allApps.count { it.group == AppGroup.LOCAL }
-    val autoUnfreezeCount = allApps.count { it.group == AppGroup.LOCAL_AUTO_UNFREEZE }
-    val vpnOnlyCount = allApps.count { it.group == AppGroup.VPN_ONLY }
-    val launchCount = allApps.count { it.group == AppGroup.LAUNCH_VPN }
+    val noVpnCount = profileApps.count { it.group == AppGroup.LOCAL }
+    val autoUnfreezeCount = profileApps.count { it.group == AppGroup.LOCAL_AUTO_UNFREEZE }
+    val vpnOnlyCount = profileApps.count { it.group == AppGroup.VPN_ONLY }
+    val launchCount = profileApps.count { it.group == AppGroup.LAUNCH_VPN }
 
     Column(
         modifier = modifier
             .fillMaxSize()
             .padding(horizontal = 16.dp)
     ) {
+        if (orderedProfiles.isNotEmpty()) {
+            TabRow(selectedTabIndex = orderedProfiles.indexOfFirst { it.userId == selectedProfileId }.coerceAtLeast(0)) {
+                orderedProfiles.forEach { profile ->
+                    val label = sgnv.anubis.app.i18n.ProfileLabels.label(profile, ownId)
+                    Tab(selected = selectedProfileId == profile.userId,
+                        onClick = { profileId = profile.userId },
+                        text = { Text(if (orderedProfiles.count { it.type == profile.type } > 1 && profile.userId != ownId) "$label · ${profile.userId}" else label) })
+                }
+            }
+        }
+        TabRow(selectedTabIndex = selectedTab.coerceIn(0, 1)) {
+            Tab(selected = selectedTab == 0, onClick = { selectedTab = 0 },
+                text = { Text(stringResource(R.string.app_list_tab_user_label) + " (${userApps.size})") })
+            Tab(selected = selectedTab == 1, onClick = { selectedTab = 1 },
+                text = { Text(stringResource(R.string.app_list_tab_system_label) + " (${systemApps.size})") })
+        }
+        Spacer(Modifier.height(8.dp))
+        profiles.firstOrNull { it.userId == selectedProfileId && it.type.contains("MANAGED") }?.let { profile ->
+            val enabled = "${profile.userId}:${profile.serial}" in profileModes
+            Card(modifier = Modifier.fillMaxWidth()) {
+                Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Text(stringResource(R.string.work_profile_help), style = MaterialTheme.typography.bodySmall)
+                    if (profile.shellRestricted) Text(stringResource(R.string.work_profile_restriction), style = MaterialTheme.typography.bodySmall)
+                    if (enabled) Text(stringResource(R.string.work_profile_group_rule), style = MaterialTheme.typography.bodySmall)
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Text(stringResource(R.string.work_profile_control), modifier = Modifier.weight(1f),
+                            style = MaterialTheme.typography.bodyMedium)
+                        androidx.compose.material3.Switch(checked = enabled, onCheckedChange = {
+                            if (it) confirmProfile = profile else viewModel.configureProfilePolicy(profile, false)
+                        })
+                    }
+                }
+            }
+            Spacer(Modifier.height(8.dp))
+        }
         Spacer(Modifier.height(8.dp))
 
         if (searchActive) {
@@ -176,6 +215,7 @@ fun AppListScreen(viewModel: MainViewModel, modifier: Modifier = Modifier) {
                 modifier = Modifier.fillMaxWidth(),
                 verticalAlignment = Alignment.CenterVertically
             ) {
+                if (selectedProfileId == ownId) {
                 OutlinedButton(
                     onClick = {
                         if (prefs.getBoolean("seen_auto_warning", false)) {
@@ -188,8 +228,11 @@ fun AppListScreen(viewModel: MainViewModel, modifier: Modifier = Modifier) {
                 ) {
                     Text(stringResource(R.string.app_list_auto_select), style = MaterialTheme.typography.labelMedium)
                 }
+                }
                 Text(
-                    stringResource(
+                    if (profiles.any { it.userId == selectedProfileId && it.type.contains("MANAGED") })
+                        stringResource(R.string.work_home_count, profileApps.count { it.group != null })
+                    else stringResource(
                         R.string.app_list_group_counts,
                         noVpnCount,
                         autoUnfreezeCount,
@@ -229,6 +272,7 @@ fun AppListScreen(viewModel: MainViewModel, modifier: Modifier = Modifier) {
         Spacer(Modifier.height(8.dp))
 
         profileError?.let { Text(it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall) }
+        if (profiles.none { it.userId == selectedProfileId && it.type.contains("MANAGED") }) {
         // Legend
         Row(
             modifier = Modifier
@@ -281,62 +325,7 @@ fun AppListScreen(viewModel: MainViewModel, modifier: Modifier = Modifier) {
         }
         Spacer(Modifier.height(8.dp))
 
-        Box {
-            TextButton(onClick = { profileMenu = true }) {
-                Text(profiles.firstOrNull { it.userId == profileId }?.let { "${it.name} · ${it.userId}" }
-                    ?: stringResource(R.string.profiles_all))
-                Icon(Icons.Default.ArrowDropDown, contentDescription = null)
-            }
-            DropdownMenu(expanded = profileMenu, onDismissRequest = { profileMenu = false }) {
-                DropdownMenuItem(text = { Text(stringResource(R.string.profiles_all)) },
-                    onClick = { profileId = null; profileMenu = false })
-                profiles.forEach { profile ->
-                    DropdownMenuItem(text = { Text("${profile.name} · ${profile.userId} · ${profile.state}${if (profile.shellRestricted) " · ${stringResource(R.string.profile_shell_restricted)}" else ""}") }, onClick = {
-                        profileId = profile.userId; profileMenu = false
-                    })
-                }
-            }
         }
-        profiles.firstOrNull { it.userId == profileId && it.type.contains("MANAGED") }?.let { profile ->
-            val enabled = "${profile.userId}:${profile.serial}" in profileModes
-            OutlinedButton(onClick = {
-                if (enabled) viewModel.configureProfilePolicy(profile, false) else confirmProfile = profile
-            }) {
-                Text(stringResource(if (enabled) R.string.profile_policy_enabled else R.string.profile_policy_enable))
-            }
-            Text(stringResource(R.string.profile_policy_summary), style = MaterialTheme.typography.bodySmall)
-        }
-        TabRow(selectedTabIndex = selectedTab) {
-            Tab(
-                selected = selectedTab == 0,
-                onClick = { selectedTab = 0 },
-                text = {
-                    Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                        Text(stringResource(R.string.app_list_tab_user_label))
-                        Text(
-                            stringResource(R.string.app_list_tab_count, userApps.size),
-                            style = MaterialTheme.typography.labelSmall
-                        )
-                    }
-                }
-            )
-            Tab(
-                selected = selectedTab == 1,
-                onClick = { selectedTab = 1 },
-                text = {
-                    Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                        Text(stringResource(R.string.app_list_tab_system_label))
-                        Text(
-                            stringResource(R.string.app_list_tab_count, systemApps.size),
-                            style = MaterialTheme.typography.labelSmall
-                        )
-                    }
-                }
-            )
-            Tab(selected = selectedTab == 2, onClick = { selectedTab = 2 },
-                text = { Text(stringResource(R.string.apps_all)) })
-        }
-
         val pullState = rememberPullToRefreshState()
 
         LaunchedEffect(pullState.isRefreshing) {
@@ -386,6 +375,7 @@ fun AppListScreen(viewModel: MainViewModel, modifier: Modifier = Modifier) {
                     val isFrozen = viewModel.isAppFrozen(app.key)
                     AppRow(
                         app = app,
+                        profileName = viewModel.profileLabel(app.key),
                         isFrozen = isFrozen,
                         isKnownRestricted = DefaultRestrictedApps.isKnownRestricted(app.packageName),
                         onCycleGroup = {
@@ -415,7 +405,7 @@ fun AppListScreen(viewModel: MainViewModel, modifier: Modifier = Modifier) {
     confirmProfile?.let { profile ->
         AlertDialog(onDismissRequest = { confirmProfile = null },
             title = { Text(stringResource(R.string.profile_policy_enable)) },
-            text = { Text(stringResource(R.string.profile_policy_confirmation, profile.name)) },
+            text = { Text(stringResource(R.string.profile_policy_confirmation, sgnv.anubis.app.i18n.ProfileLabels.label(profile, ownId))) },
             confirmButton = { TextButton(onClick = {
                 viewModel.configureProfilePolicy(profile, true); confirmProfile = null
             }) { Text(stringResource(R.string.common_done)) } },
@@ -493,6 +483,7 @@ private fun LegendRow(
 @Composable
 private fun AppRow(
     app: InstalledAppInfo,
+    profileName: String,
     isFrozen: Boolean,
     isKnownRestricted: Boolean,
     onCycleGroup: () -> Unit,
@@ -556,7 +547,7 @@ private fun AppRow(
                     }
                 }
                 Text(
-                    "${app.packageName} · ${app.profileName}",
+                    "${app.packageName} · ${profileName}",
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     maxLines = 1,
