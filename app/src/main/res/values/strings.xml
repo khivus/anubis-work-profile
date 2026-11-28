@@ -167,4 +167,6 @@
     <string name="profile_state_paused">приостановлен</string>
     <string name="profile_state_unavailable">недоступен</string>
     <string name="work_home_count">На главной: %1$d</string>
+    <string name="work_profile_disabled_restricted">Выключено: Anubis не защищает рабочие приложения от VPN — заморозка по отдельности запрещена. Включите этот переключатель для приостановки всего профиля. Просмотр и запуск приложений доступны.</string>
+    <string name="work_profile_disabled">Выключено: Anubis не приостанавливает весь рабочий профиль при включении VPN.</string>
 </resources>

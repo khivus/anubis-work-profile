@@ -169,7 +169,15 @@ fun AppListScreen(viewModel: MainViewModel, modifier: Modifier = Modifier) {
                 Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                     Text(stringResource(R.string.work_profile_help), style = MaterialTheme.typography.bodySmall)
                     if (profile.shellRestricted) Text(stringResource(R.string.work_profile_restriction), style = MaterialTheme.typography.bodySmall)
-                    if (enabled) Text(stringResource(R.string.work_profile_group_rule), style = MaterialTheme.typography.bodySmall)
+                    if (enabled) {
+                        Text(stringResource(R.string.work_profile_group_rule), style = MaterialTheme.typography.bodySmall)
+                    } else {
+                        Text(
+                            stringResource(if (profile.shellRestricted) R.string.work_profile_disabled_restricted else R.string.work_profile_disabled),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = if (profile.shellRestricted) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Text(stringResource(R.string.work_profile_control), modifier = Modifier.weight(1f),
                             style = MaterialTheme.typography.bodyMedium)
