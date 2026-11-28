@@ -19,6 +19,7 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -56,6 +57,8 @@ class StealthOrchestrator(
 
     private val _lastError = MutableStateFlow<String?>(null)
     val lastError: StateFlow<String?> = _lastError
+
+    private val profilePolicies get() = (context.applicationContext as AnubisApp).profilePolicies
 
     fun clearError() { _lastError.value = null }
 
@@ -152,7 +155,16 @@ class StealthOrchestrator(
      * Enable stealth (VPN ON): freeze LOCAL apps, start VPN.
      * VPN_ONLY stays frozen — they are only unfrozen by explicit launch.
      */
-    suspend fun enable(client: SelectedVpnClient) = withContext(Dispatchers.Default) {
+    private val vpnStartMutex = kotlinx.coroutines.sync.Mutex()
+    @Volatile var startingVpn: Boolean = false
+        private set
+
+    suspend fun enable(client: SelectedVpnClient) = vpnStartMutex.withLock {
+        startingVpn = true
+        try { enableSerialized(client) } finally { startingVpn = false }
+    }
+
+    private suspend fun enableSerialized(client: SelectedVpnClient) = withContext(Dispatchers.Default) {
         AppLogger.i(TAG, "enable requested, client=${client.packageName}")
         // Detached-job pattern: enableImpl runs in a process-wide scope, we wait via
         // job.join() with a hard timeout. Why: the original `withTimeoutOrNull(120s) {
@@ -229,11 +241,14 @@ class StealthOrchestrator(
         val mutex = (context.applicationContext as AnubisApp).groupOpMutex
         val benchStart = System.currentTimeMillis()
         val frozen = mutex.withLock {
+            val result = profilePolicies.applyVpnState(true)
+            logShizukuFailure("pauseProfiles", "profiles", result)
             freezeGroup(AppGroup.LOCAL) + freezeGroup(AppGroup.LOCAL_AUTO_UNFREEZE)
         }
         emitBenchmark(frozen = frozen, unfrozen = 0, startMs = benchStart)
-        if (_lastError.value != null) { _progressText.value = null; return }
+        if (_lastError.value != null) { fail(_lastError.value!!); return }
 
+        kotlinx.coroutines.currentCoroutineContext().ensureActive()
         _progressText.value = "Запускаю VPN..."
         val startError = vpnClientManager.startVPN(client)
         if (startError != null) {
@@ -411,6 +426,7 @@ class StealthOrchestrator(
     ) {
         _lastError.value = null
         if (!validateLaunch(packageName)) return
+        vpnClientManager.refreshVpnState()
 
         if (_state.value == StealthState.ENABLED || vpnClientManager.vpnActive.value) {
             disable(vpnClient, detectedPackage)
@@ -420,7 +436,17 @@ class StealthOrchestrator(
             }
         }
 
-        if (!validateVpnScope(packageName, false)) return
+        val localTarget = shizukuManager.profiles.identity(packageName)
+        if (profilePolicies.isEnabled(localTarget)) {
+            val prepared = runCatching { profilePolicies.prepareLocalLaunch(localTarget) }
+            logShizukuFailure("resumeProfile", packageName, prepared)
+            if (prepared.isFailure) return
+        }
+        if (!validateVpnScope(packageName, false)) {
+            if (profilePolicies.isEnabled(localTarget)) runCatching { profilePolicies.pauseForSafety(localTarget) }
+                .onFailure { AppLogger.e(TAG, "Cannot re-pause profile after VPN verification failure", it) }
+            return
+        }
         if (shizukuManager.isAppFrozen(packageName)) {
             val result = shizukuManager.unfreezeApp(packageName)
             logShizukuFailure("launchLocal.unfreezeApp", packageName, result)
@@ -439,6 +465,9 @@ class StealthOrchestrator(
     suspend fun toggleAppFrozen(packageName: String) {
         _lastError.value = null
         if (!checkShizuku()) return
+        if (profilePolicies.isEnabled(shizukuManager.profiles.identity(packageName))) {
+            _lastError.value = context.getString(sgnv.anubis.app.R.string.profile_policy_use_controls); return
+        }
         if (shizukuManager.isAppFrozen(packageName)) {
             val result = shizukuManager.unfreezeApp(packageName)
             logShizukuFailure("toggleAppFrozen.unfreezeApp", packageName, result)
@@ -449,14 +478,24 @@ class StealthOrchestrator(
         bumpVersion()
     }
 
-    private fun validateLaunch(key: String): Boolean = runCatching {
-        shizukuManager.profiles.validate(shizukuManager.profiles.identity(key))
+    private suspend fun validateLaunch(key: String): Boolean = runCatching {
+        val target = shizukuManager.profiles.identity(key)
+        val profile = shizukuManager.profiles.validate(target, requireActive = false)
+        if (profilePolicies.isEnabled(target)) {
+            profilePolicies.checkCompatible(profile)
+            check(profile.state == sgnv.anubis.app.data.model.ProfileState.ACTIVE ||
+                (profile.state == sgnv.anubis.app.data.model.ProfileState.PAUSED && profilePolicies.ownsPause(profile))) {
+                context.getString(sgnv.anubis.app.R.string.profile_policy_paused_by_user)
+            }
+        } else check(profile.state == sgnv.anubis.app.data.model.ProfileState.ACTIVE) {
+            context.getString(sgnv.anubis.app.R.string.profile_unavailable_error, profile.name, profile.state.name)
+        }
     }.onFailure { _lastError.value = it.cause?.message ?: it.message }.isSuccess
 
-    private fun validateVpnScope(key: String, needsVpn: Boolean): Boolean = runCatching {
+    private suspend fun validateVpnScope(key: String, needsVpn: Boolean): Boolean = runCatching {
         val target = shizukuManager.profiles.identity(key)
         if (target.userId != shizukuManager.profiles.ownUserId) {
-            check(shizukuManager.profiles.hasVpn(target.userId) == needsVpn) {
+            check(shizukuManager.profiles.hasVpn(target) == needsVpn) {
                 "VPN state in profile ${target.userId} does not match this group. Configure its VPN in Android settings."
             }
         }
@@ -512,7 +551,7 @@ class StealthOrchestrator(
         val sem = Semaphore(FREEZE_CONCURRENCY)
         val counter = AtomicInteger(0)
         coroutineScope {
-            packages.map { pkg ->
+            packages.filterNot { profilePolicies.isEnabled(shizukuManager.profiles.identity(it)) }.map { pkg ->
                 async {
                     sem.withPermit {
                         if (!shizukuManager.isAppInstalled(pkg)) {
@@ -532,7 +571,7 @@ class StealthOrchestrator(
     }
 
     private suspend fun unfreezeGroup(group: AppGroup): Int {
-        val packages = repository.getPackagesByGroup(group).toList()
+        val packages = repository.getPackagesByGroup(group).filterNot { profilePolicies.isEnabled(shizukuManager.profiles.identity(it)) }
         if (AppSettings.shouldUseLauncherSafeMode(context)) {
             var transitioned = 0
             packages.forEachIndexed { index, pkg ->
@@ -554,7 +593,7 @@ class StealthOrchestrator(
         val sem = Semaphore(FREEZE_CONCURRENCY)
         val counter = AtomicInteger(0)
         coroutineScope {
-            packages.map { pkg ->
+            packages.filterNot { profilePolicies.isEnabled(shizukuManager.profiles.identity(it)) }.map { pkg ->
                 async {
                     sem.withPermit {
                         if (shizukuManager.isAppInstalled(pkg) && shizukuManager.isAppFrozen(pkg)) {
@@ -591,13 +630,18 @@ class StealthOrchestrator(
         var frozen = 0
         var unfrozen = 0
         mutex.withLock {
-            if (active) {
+            vpnClientManager.refreshVpnState()
+            val actualActive = vpnClientManager.vpnActive.value
+
+            if (active || actualActive) {
+                logShizukuFailure("pauseProfiles", "profiles", profilePolicies.applyVpnState(true))
                 frozen += freezeGroup(AppGroup.LOCAL)
                 // LOCAL_AUTO_UNFREEZE: freeze unconditionally when VPN comes up — that's the whole point of the group.
                 frozen += freezeGroup(AppGroup.LOCAL_AUTO_UNFREEZE)
                 _state.value = StealthState.ENABLED
             } else {
                 frozen += freezeGroup(AppGroup.VPN_ONLY)
+                logShizukuFailure("resumeProfiles", "profiles", profilePolicies.applyVpnState(false))
                 // LOCAL_AUTO_UNFREEZE: unfreeze unconditionally when VPN goes down — that's the whole point of the group.
                 unfrozen += unfreezeGroup(AppGroup.LOCAL_AUTO_UNFREEZE)
                 freezeSelectedVpnClientIfNeeded()

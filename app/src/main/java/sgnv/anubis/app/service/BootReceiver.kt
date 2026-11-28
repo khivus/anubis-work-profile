@@ -38,9 +38,12 @@ class BootReceiver : BroadcastReceiver() {
 
             if (!shizukuManager.isAvailable()) return@launch
 
+            app.vpnClientManager.refreshVpnState()
+            app.profilePolicies.applyVpnState(app.vpnClientManager.vpnActive.value)
+                .onFailure { AppLogger.e(TAG, "boot profile policy failed", it) }
             // Freeze LOCAL + VPN_ONLY on boot (no VPN active)
             for (group in listOf(AppGroup.LOCAL, AppGroup.VPN_ONLY)) {
-                val packages = repo.getPackagesByGroup(group)
+                val packages = repo.getPackagesByGroup(group).filterNot { app.profilePolicies.isEnabled(shizukuManager.profiles.identity(it)) }
                 for (pkg in packages) {
                     if (shizukuManager.isAppInstalled(pkg)) {
                         val result = shizukuManager.freezeApp(pkg)

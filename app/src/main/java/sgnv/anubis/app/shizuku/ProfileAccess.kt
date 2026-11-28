@@ -112,24 +112,57 @@ class ProfileAccess(private val context: Context, private val shizuku: ShizukuMa
         val home = Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME)
         check(resolve(home, target.userId).none { it.activityInfo.packageName == target.packageName }) { "Launcher is protected" }
     }
-    fun hasVpn(userId: Int): Boolean {
-        val vpn = if (Build.VERSION.SDK_INT >= 31)
-            shizuku.asInterface("android.net.IVpnManager", "vpn_management")
-        else shizuku.asInterface("android.net.IConnectivityManager", Context.CONNECTIVITY_SERVICE)
-        return call(vpn, "getVpnConfig", userId) != null
+    /** Shell can read the per-user VPN summary, while CONTROL_VPN Binder calls are denied. */
+    suspend fun hasVpn(target: AppIdentity): Boolean {
+        validate(target, requireActive = false)
+        check(shizuku.awaitUserService(3000)) { "Shizuku diagnostic service unavailable" }
+        val result = kotlinx.coroutines.withTimeoutOrNull(5000) {
+            while (true) {
+                val dump = shizuku.runCommandWithOutput("dumpsys", "vpn_management")
+                    ?: error("Cannot verify target profile VPN state")
+                check(!dump.startsWith("ERROR:")) { "Cannot verify target profile VPN state" }
+                try {
+                    return@withTimeoutOrNull sgnv.anubis.app.vpn.ProfileVpnSnapshot.activeType(dump, target.userId) >= 0
+                } catch (e: sgnv.anubis.app.vpn.ProfileVpnSnapshot.MissingProfile) {
+                    // User-unlocked can precede VPN-manager initialization after quiet mode.
+                    kotlinx.coroutines.delay(200)
+                }
+            }
+            @Suppress("UNREACHABLE_CODE") false
+        }
+        return result ?: error("Android has not initialized VPN state for profile ${target.userId}; retry after it finishes starting")
+    }    suspend fun setQuietMode(userId: Int, serial: Long, paused: Boolean) = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+        fun profile() = profiles().singleOrNull { it.userId == userId && it.serial == serial }
+            ?: error("Profile removed or replaced: $userId/$serial")
+        val before = profile()
+        check(before.type.contains("MANAGED") && userId != ownUserId)
+        val um = shizuku.asInterface("android.os.IUserManager", "user")
+        val method = um.javaClass.methods.single { it.name == "requestQuietModeEnabled" }
+        val accepted = if (method.parameterCount == 5)
+            method.invoke(um, "com.android.shell", paused, userId, null, 0) as Boolean
+        else method.invoke(um, "com.android.shell", paused, userId, null) as Boolean
+        check(accepted) { context.getString(sgnv.anubis.app.R.string.profile_resume_credentials) }
+        val confirmed = kotlinx.coroutines.withTimeoutOrNull(10_000) {
+            while (true) {
+                val current = profile()
+                val am = shizuku.asInterface("android.app.IActivityManager", Context.ACTIVITY_SERVICE)
+                val running = call(am, "isUserRunning", userId, 0) as Boolean
+                if (paused && current.state == ProfileState.PAUSED && !running) return@withTimeoutOrNull true
+                if (!paused && current.state == ProfileState.ACTIVE) return@withTimeoutOrNull true
+                kotlinx.coroutines.delay(100)
+            }
+            @Suppress("UNREACHABLE_CODE") false
+        }
+        check(confirmed == true) { context.getString(sgnv.anubis.app.R.string.profile_transition_timeout) }
     }
+
     fun launch(target: AppIdentity) {
-        validate(target)
-        val query = Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER).setPackage(target.packageName)
-        val activity = resolve(query, target.userId).firstOrNull()?.activityInfo ?: error("No launcher activity in target profile")
-        val intent = Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER)
-            .setClassName(activity.packageName, activity.name).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-        val am = shizuku.asInterface("android.app.IActivityManager", Context.ACTIVITY_SERVICE)
-        val result = if (Build.VERSION.SDK_INT >= 30) {
-            call(am, "startActivityAsUserWithFeature", null, "com.android.shell", null, intent, null, null, null, 0, 0, null, null, target.userId)
-        } else {
-            call(am, "startActivityAsUser", null, "com.android.shell", intent, null, null, null, 0, 0, null, null, target.userId)
-        } as Int
-        check(result >= 0) { "Android rejected launch in profile ${target.userId}: $result" }
+        val profile = validate(target, requireActive = false)
+        check(profile.state == ProfileState.ACTIVE) { context.getString(sgnv.anubis.app.R.string.profile_unavailable_error, profile.name, profile.state.name) }
+        val user = android.os.UserHandle.getUserHandleForUid(target.userId * 100_000)
+        val launcher = context.getSystemService(android.content.pm.LauncherApps::class.java)
+        val activity = launcher.getActivityList(target.packageName, user).firstOrNull()
+            ?: error("No available launcher activity in target profile ${target.userId}. Check its existing app manager.")
+        launcher.startMainActivity(activity.componentName, user, null, null)
     }
 }

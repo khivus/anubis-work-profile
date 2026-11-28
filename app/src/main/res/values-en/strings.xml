@@ -121,8 +121,20 @@
     <string name="settings_shizuku_value_not_installed">Not installed</string>
     <string name="profiles_all">All profiles</string>
     <string name="apps_all">All apps</string>
-    <string name="profile_shell_restricted">Shizuku access blocked by profile owner</string>
+    <string name="profile_shell_restricted">Per-app shell control blocked; profile pausing available</string>
     <string name="profile_removed_error">Profile removed or replaced: %1$d/%2$d</string>
     <string name="profile_unavailable_error">Profile %1$s is unavailable (%2$s). Unlock or resume it in Android settings.</string>
-    <string name="profile_shell_access_error">Profile %1$s (%2$d) blocks Shizuku shell access (no_debugging_features). Its owner must allow debugging; Anubis cannot change this policy.</string>
+    <string name="profile_shell_access_error">Profile %1$s (%2$d) blocks per-app shell control (no_debugging_features). Use whole-profile No-VPN mode or its existing app manager.</string>
+    <string name="profile_policy_enable">Enable whole-profile No-VPN mode</string>
+    <string name="profile_policy_enabled">Whole-profile No-VPN mode enabled — disable</string>
+    <string name="profile_policy_summary">Pauses every app in this profile before VPN starts. Resuming makes all available apps runnable together.</string>
+    <string name="profile_policy_confirmation">Manage all of %1$s as one No-VPN profile? It will pause before VPN starts and resume after VPN is confirmed off. Only No-VPN app assignments are compatible. Apps hidden by Shelter stay hidden. Profiles paused by another manager will not be automatically resumed.</string>
+    <string name="profile_policy_conflict">Whole-profile mode supports only No-VPN assignments. Remove conflicting app groups before enabling it, or disable whole-profile mode first.</string>
+    <string name="profile_policy_restore_first">Resume this profile through VPN-off or Recovery before disabling whole-profile mode.</string>
+    <string name="profile_policy_vpn_active">VPN is still active. The profile remains paused.</string>
+    <string name="profile_policy_paused_by_user">This profile is paused or locked by you or its profile manager. Resume and unlock it there first.</string>
+    <string name="profile_policy_use_controls">This app uses whole-profile control. Use VPN controls or Recovery to resume the profile.</string>
+    <string name="profile_resume_credentials">Android requires profile unlock or did not accept the quiet-mode request. Resume it in Android settings.</string>
+    <string name="profile_transition_timeout">Android did not confirm the profile transition in time. The recovery journal is retained.</string>
+    <string name="profile_policy_wait_for_vpn">Wait for VPN startup to finish before changing profile policy.</string>
 </resources>

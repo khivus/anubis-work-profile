@@ -32,6 +32,9 @@ class AnubisApp : Application() {
     val appRepository: AppRepository by lazy {
         AppRepository(database.managedAppDao(), this)
     }
+    val profilePolicies: sgnv.anubis.app.service.ProfilePolicyManager by lazy {
+        sgnv.anubis.app.service.ProfilePolicyManager(this, shizukuManager, appRepository)
+    }
     val orchestrator: StealthOrchestrator by lazy {
         StealthOrchestrator(this, shizukuManager, vpnClientManager, appRepository)
     }

@@ -1,191 +1,156 @@
-# Profile-aware application management
+# Work profile support: current implementation
 
-## Status
+Based on upstream `main` / `0.1.6-beta.1`. No PR, push or release has been published.
+The work was AI-assisted and needs maintainer review and additional device testing.
 
-Development implementation based on upstream `617b016` (`main`, which contains
-`0.1.6-beta.1`). No upstream PR or release has been published. AI-assisted
-implementation; human review and unrestricted work-profile testing are required.
+## Whole-profile No-VPN mode
 
-Android 16 emulator testing confirms discovery and package enumeration for the
-existing Personal and Shelter Work profiles. The Work profile enforces
-`no_debugging_features`; Android rejects shell-identity force-stop and activity
-launches for that profile. Anubis displays the restriction and refuses mutations.
-This build cannot freeze or launch applications in that particular profile while
-its owner enforces that policy. It does not alter owner policies or require root.
+Open Applications, select a discovered Work profile, and enable **whole-profile
+No-VPN mode**. The confirmation explains that every application in that profile is
+paused/resumed together. Only LOCAL (No VPN) assignments are compatible; existing
+conflicting assignments prevent enablement, and new conflicts are rejected.
+Unassigned applications are also affected by the profile pause.
 
-## Architecture and data
+Before Anubis starts its VPN, it pauses enabled profiles using Shizuku-wrapped
+`IUserManager.requestQuietModeEnabled`, verifies the quiet flag and confirms the
+user has stopped. After confirmed VPN disconnection it restores only pauses in its
+own persistent journal. An already-paused user/Shelter profile is not claimed and
+will not be automatically resumed. Failed or cancelled VPN startup can retain a journal-owned pause for safe retry
+through VPN-off controls or Recovery. Policy preferences and the pause journal survive
+process recreation and APK updates. A paused profile must be restored before its
+policy can be disabled. Recovery restores journal-owned profile pauses only while
+VPN is off; failures remain retryable.
 
-- `AppIdentity` combines package name, Android user ID, and persistent user serial.
-  Serial numbers prevent an old entry from targeting a recreated profile with a
-  recycled ID. No profile ID is hardcoded.
-- Room version 4 uses `(packageName, userId, userSerial)` as the primary key.
-  Migration 3 -> 4 assigns legacy rows only to the process's original Android user.
-  Existing groups and preference-backed VPN/automation settings are retained.
-  Unknown database versions fail rather than destroying configuration.
-- UI selection, orchestration and shortcut extras carry `AppIdentity.key`, encoded
-  as `userId:serial:package`. Raw legacy packages resolve only to the process user.
-  Binder calls receive the decoded package and explicit target user.
-- `ProfileAccess` uses Shizuku-wrapped IUserManager, IPackageManager and
-  IActivityManager. Installed-application queries handle pre-33 integer flags and
-  Android 33+ long flags. User enumeration adapts to the available boolean
-  `getUsers` overload. Profiles expose type, name, serial, lifecycle state and
-  owner-enforced shell restrictions. No shell commands are added for profile ops.
-- Applications and Home actions distinguish copies by profile. Applications has
-  profile filtering and User/System/All app tabs; User apps remains the default.
-  Icons use Android user badging where the platform can load them.
-- Pinned shortcuts retain the complete identity. Old unqualified shortcuts stay
-  scoped to the process user. A keyed shortcut without a managed entry is rejected.
-  URL links without a profile continue to target only the process user.
-- Configuration export version 2 stores complete keys. Version 1 imports bind only
-  to the process user. Malformed identities are rejected before REPLACE begins.
-  Profile identities in backups are device-local; there is no automatic rebinding
-  to another device/profile.
+Normal Work launches use Android `LauncherApps.startMainActivity` with the explicit
+UserHandle, not shell `startActivityAsUser`. This works despite the emulator's
+`no_debugging_features` owner restriction. Apps hidden by Shelter remain hidden;
+there is no automatic Shelter unhide operation or Shelter-specific dependency.
+Locked profiles may still need user credential confirmation. No root, profile-owner
+transfer, profile recreation or data clearing is involved.
 
-## Freeze ownership and recovery
+## Identity, persistence and safety
 
-Anubis synchronously journals the original enabled state before changing it.
-Recovery restores that exact state, including DEFAULT versus explicitly ENABLED.
-Externally disabled applications are neither claimed nor automatically enabled.
-Failures retain journal entries for retry, including removed group memberships.
-Recovery reports partial errors and preserves failed group entries.
+`AppIdentity` stores package, Android user ID and persistent serial. Room v4 uses
+all three as the key. The non-destructive v3 migration binds legacy entries to the
+process's original user; existing preference-backed VPN and automation settings
+remain intact. Keyed shortcuts, batch selection, uninstall handling and recovery
+retain identity and reject removed/replaced profiles.
 
-No ownership journal existed in upstream. Previously disabled applications cannot
-be safely attributed to Anubis rather than Shelter or the user. Such applications
-must first be restored manually in their existing manager. Reinstalling without
-app data loses the journal; this build intentionally does not enable every disabled
-application as a recovery fallback. Another manager using the identical
-DISABLED_USER setting after Anubis froze an app cannot be independently identified
-by Android's enabled-state API; simultaneous management should be avoided.
+Per-app freeze ownership is journaled before mutation and restores the exact
+original enabled state. Apps disabled before journaling are not automatically
+enabled. Legacy frozen apps cannot be safely attributed to Anubis; restore those
+manually in their existing manager first. Removed/recreated profiles never receive
+old operations through user-ID reuse. System components, launchers, profile owners,
+Anubis, Shizuku and active VPN clients remain protected from ordinary freezing.
 
-System applications, profile owners, launchers, Anubis, Shizuku, known VPN clients,
-the configured VPN client, and the detected active VPN client are protected from
-ordinary freezing. The existing deliberate idle-freeze path can freeze an inactive
-configured VPN client, with the other protections still applied.
+Applications offers profile and User/System/All filters, defaulting to User apps.
+Android user badges are applied where icons can be loaded. English resources and
+Russian defaults cover the profile controls and errors.
 
-## VPN scope and limitations
+Configuration JSON exports retain serial-aware app groups. Whole-profile mode is
+currently a device-local preference, retained on update but not included in JSON
+exports. Imports that conflict with an enabled profile policy are rejected before
+clearing groups. Version 1 imports remain scoped to the process user.
 
-The existing VPN control stack remains scoped to the profile containing Anubis.
-Custom VPN-client selection is limited to that profile to avoid choosing a Work
-copy and accidentally controlling a Personal counterpart.
+## VPN scope and compatibility
 
-Group freeze batches carry profile keys. No-VPN launches in another profile also
-require that profile's VPN configuration to be absent. VPN-required launches in
-another profile require its own VPN configuration. If the hidden VPN API is
-unavailable or access is denied, launch fails with an error; a VPN visible in the
-Anubis profile never substitutes for verification in the target profile.
+Personal VPN state is never substituted for Work VPN state. Shell is denied the
+CONTROL_VPN and NETWORK_STACK APIs tested on this emulator. Before a foreign-profile
+launch, Anubis instead queries the existing Shizuku diagnostic service with
+`dumpsys vpn_management`, strictly matches the target user section and reads its
+current `Active vpn type`. Historical log entries and another profile are never
+used as a fallback. Unsupported formats fail closed. A bounded retry handles the
+observed VPN-manager initialization race after profile resume. The profile is
+re-paused if a whole-profile local launch cannot verify its target VPN state.
 
-Automatic VPN monitoring still observes the Anubis profile. Independent VPN
-transitions in another profile are not monitored or orchestrated. A returned VPN
-configuration is a platform state check, not proof of traffic routing or tunnel
-health. End-to-end routing must be verified with CheckVPN. Full independent
-per-profile VPN orchestration is not implemented.
+This diagnostic format is verified only on the current Android 16 emulator. Older
+Android/OEM formats may need adapters. The result describes an active profile VPN;
+it does not prove tunnel health or per-app inclusion under split tunneling.
+Independent Work VPN startup/monitoring remains unsupported. The new mode is for
+an entire Work profile that should remain inactive while the Anubis-profile VPN is
+on. It cannot combine conflicting per-app policies in that profile.
 
-Additional limitations:
+The existing background-monitoring setting and master pause still govern reactions
+to VPN changes made outside Anubis. Explicit Anubis VPN startup always applies the
+profile pause first. Reactions to an externally started VPN occur after detection;
+this cannot provide the same ordering guarantee as starting VPN through Anubis.
 
-- Shell access may be blocked by the profile owner, OEM, or Android version. Anubis
-  cannot remove such restrictions while preserving the specified ownership model.
-- Managed/private profiles must be resumed and unlocked by their existing manager
-  or Android settings. Anubis does not change profile availability.
-- Hidden APIs need runtime verification across supported Android versions/OEMs.
-  Android 10-15 and Xiaomi physical-device behavior have not been verified.
-- Cross-profile icons/labels can be unavailable; no Personal app is launched as a
-  metadata or launch fallback.
-- Launcher pinning UI, reboot recovery and unrestricted Work freeze/launch remain
-  unverified. Successful safe rejection is not a successful Work mutation test.
+Per-app shell disable/force-stop may remain blocked by the owner; whole-profile
+control does not remove that restriction. No Shelter APIs or owner policies are
+changed. Separate Shelter integration would be needed for selective owner-backed
+hiding/unhiding.
 
-## Build and test
+## Verification on 2026-11-28
 
-Use JDK 17 or 21, SDK 34 and the repository Gradle wrapper:
+- Untouched upstream snapshot: debug build passed earlier.
+- Feature build: debug APK, instrumentation APK and 12 JVM identity/policy/parser
+  tests passed. Android lint: 0 errors, 21 warnings.
+- Emulator API 36: Personal (0/0) and Work (10/10) discovered and enumerated.
+- Real Room v3 migration, independent same-package policies, serial matching and
+  targeted deletion passed. Pre-disabled Personal CheckVPN remained disabled.
+- Whole-profile mode rejected incompatible groups in both directions.
+- Pausing confirmed Work stopped; preferences and pause ownership survived manager
+  recreation. Local launch and ShortcutActivity resumed the owned pause and opened
+  Work CheckVPN through LauncherApps.
+- Actual v2rayNG activation left Work paused. Local launch disconnected the real
+  VPN, resumed Work and launched the app. User-owned pauses were not claimed or
+  resumed. Original active profile, serial, owner restriction and test assignment
+  were restored afterward.
+- Repeated `adb install -r` updates preserved the test installation. The signed
+  release remained installed separately.
+- No physical phone was accessed. Boot code was updated but an actual reboot,
+  locked-profile credentials and other Android/OEM versions remain unverified.
+- Independent Work VPN routing and end-to-end network leak tests remain unverified.
 
-```
-gradlew.bat assembleDebug testDebugUnitTest assembleDebugAndroidTest
-gradlew.bat lintDebug
-```
+## Build and run
 
-The debug package is `sgnv.anubis.app.workprofile`, signed with the local debug key.
-It installs beside the release and can be updated with `adb install -r` without
-clearing its configuration. It cannot replace a release signed with another key.
-Release/nightly application IDs and signing configuration remain unchanged.
-
-Development emulator integration (never run mutation against a primary phone):
+Use JDK 17/21 and SDK 34:
 
 ```
-adb -s emulator-5554 install -r app/build/outputs/apk/debug/anubis-0.1.6-beta.1-debug.apk
-adb -s emulator-5554 install -r app/build/outputs/apk/androidTest/debug/app-debug-androidTest.apk
+gradlew.bat assembleDebug testDebugUnitTest assembleDebugAndroidTest lintDebug
+```
+
+Debug package: `sgnv.anubis.app.workprofile`. It installs beside the release and
+updates with the same debug key using `adb install -r`. Debug-only probes are
+DUMP-protected and excluded from release/nightly.
+
+Development emulator integration (do not run mutation on a primary phone):
+
+```
 adb -s emulator-5554 shell am instrument -w -e mutate true sgnv.anubis.app.workprofile.test/sgnv.anubis.app.ProfileIntegration
 ```
 
-Authorize the isolated app in Shizuku through its normal permission request.
-The suite mutates only CheckVPN and temporary CheckVPN group assignments, restoring
-its changes afterward. It preserves applications already disabled before the test.
-A DUMP-protected debug-only `ProfileProbeActivity` runs the same suite without
-instrumentation. Neither the activity nor suite is included in release/nightly.
+This test requires authorized Shizuku, an active/unlocked Work profile, enabled
+Work CheckVPN, no pre-enabled whole-profile mode, and configured v2rayNG. It cycles
+the profile and VPN, modifies temporary CheckVPN group assignments, and restores
+its test configuration. Personal apps already disabled are preserved.
 
-## Verification recorded on 2026-11-28
+## Manual acceptance
 
-- Untouched upstream snapshot: debug build passed.
-- Feature: debug APK, test APK and five JVM identity/policy tests passed.
-- Emulator API 36: real Room v3 migration and schema validation passed, including
-  independent same-package policies, serial matching and targeted deletion.
-- Personal (0/0) and Work (10/10): actual profile discovery and package enumeration
-  passed; 258 and 224 installed packages respectively in the final run.
-- CheckVPN copies: stale serials rejected for both; externally disabled Personal
-  copy preserved. Owner-restricted Work freeze, launch, orchestration and actual
-  ShortcutActivity dispatch rejected without changing either copy.
-- An earlier accessible Personal CheckVPN run passed targeted freeze, exact-state
-  restore and Binder launch. Later runs preserved its externally disabled state.
-- Debug APK updates with `install -r` succeeded repeatedly. The installed release
-  was preserved after a signature-mismatch update rejection.
-- Work mutation success, Work startup VPN routing, VPN restoration, multi-profile
-  mutation batches, reboot and Shizuku restart/reconnect are not verified.
-- No physical phone was accessed or tested. No profile was created, removed or reset.
+1. Applications -> select Work -> enable whole-profile No-VPN mode. Conflicting
+   groups must produce an error rather than silently changing assignments.
+2. Assign Work CheckVPN to No VPN. Enable VPN from Anubis: the entire Work profile
+   must pause before VPN is reported active.
+3. Open Work CheckVPN from Home or its pinned shortcut: VPN must disconnect, Work
+   must resume, and the Work instance must open. All available Work apps can run
+   after resume, including apps not assigned to Anubis groups.
+4. Pause Work yourself in Android/Shelter. VPN controls and Recovery must not claim
+   or automatically resume that pre-existing pause.
+5. Update the APK without clearing data. Verify profile mode, groups and recovery
+   ownership persist. Test Recovery with VPN active: it must retain paused profiles
+   and show an error. Disconnect VPN and retry.
+6. Verify actual startup/routing with CheckVPN, external-VPN monitoring, reboot,
+   Shizuku reconnect and locked-profile behavior on disposable test devices.
 
-## Manual acceptance checklist
+## Main changed areas
 
-1. In Applications, switch profile and app-type filters; identical packages must
-   remain distinct and system apps must initially be hidden.
-2. Give two copies different groups; restart/update the test APK and verify both
-   assignments persist independently.
-3. On a profile whose owner permits shell access, freeze/restore CheckVPN and verify
-   the other copy is unchanged. A pre-disabled app must remain disabled.
-4. Open a managed Work app through Home and a pinned shortcut. Confirm its badge
-   and startup CheckVPN logs identify the Work user. Unsupported profiles must show
-   the exact restriction and must not open the Personal copy.
-5. Test all four groups with v2rayNG. Verify the target profile's startup VPN and
-   subsequent network changes in CheckVPN; do not infer routing from Personal VPN.
-6. Pause/lock a profile using its existing manager; actions must fail without
-   switching profiles. Resume/unlock and retry.
-7. Stop/restart Shizuku and reboot the emulator. Re-authorize/start Shizuku normally;
-   verify existing configuration and outstanding recovery entries survive.
-8. Recover across accessible/unavailable profiles. Only journal-owned applications
-   should be restored, and failures must remain retryable with visible errors.
-9. Remove/recreate a disposable profile only in a separately authorized test setup;
-   old serial-bound entries and shortcuts must reject the new profile.
+ProfileAccess handles user discovery, quiet transitions, diagnostic VPN checks and
+LauncherApps. ProfilePolicyManager owns opt-in policies and pause recovery.
+ProfilePolicyRules and ProfileVpnSnapshot have JVM tests. The orchestrator, boot
+handler, recovery, Applications controls, group assignment and backup conflict
+validation integrate the new mode. Per-package freeze ownership remains separate
+from profile pause ownership.
 
-## CheckVPN companion change
-
-A separate source change in `D:/Git/CheckVPN` logs an immediate Activity startup
-snapshot before Compose/ViewModel initialization and subsequent network capability
-changes. Filter logcat by `CheckVPN.Startup`; messages include Android user ID,
-default VPN flag, visible VPN count and monotonic time. It performs no network
-requests and unregisters its callback on Activity destruction. Existing diagnostics
-are preserved. Its APK builds, but startup/network-transition output in Work has
-not been verified because shell launching is blocked there. CheckVPN is not a Git
-checkout on this machine, so its sources are delivered separately from Anubis commits.
-
-## Static verification and changed areas
-
-Android lint passes with no errors (existing dependency/API/style warnings remain).
-No lint checks were disabled. The added English locale covers the existing resource
-file as well as profile and recovery additions; Russian defaults are preserved.
-
-Changed source areas: profile/installed/managed models; Room database and DAO;
-application repository and backup serializer; Shizuku manager/ProfileAccess;
-orchestrator/VPN launch adapter; shortcut/uninstall handlers; Applications,
-Home, add-picker, recovery, and VPN-client picker; English/Russian resources.
-Tests and diagnostic entry points are confined to test/debug source sets.
-
-Relevant platform contracts:
-- [IActivityManager activity and force-stop APIs](https://android.googlesource.com/platform/frameworks/base/+/HEAD/core/java/android/app/IActivityManager.aidl)
-- [IPackageManager user-scoped package APIs](https://android.googlesource.com/platform/frameworks/base.git/+/master/core/java/android/content/pm/IPackageManager.aidl)
-- [Related upstream request #143](https://github.com/sogonov/anubis/issues/143)
+The separate CheckVPN source changes from the previous phase remain outside the
+Anubis repository. Its startup probe logs under `CheckVPN.Startup`; an actual Work
+startup/routing log remains to be verified.

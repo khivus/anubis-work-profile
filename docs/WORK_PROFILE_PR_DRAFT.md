@@ -1,29 +1,26 @@
 # Suggested PR title
 
-Add profile-aware application identities and management safeguards
+Support whole-profile No-VPN orchestration and profile-aware app launching
 
 # Suggested description
 
-Applications installed in different Android users/profiles currently share a
-package-only configuration and are operated on as the Anubis process user. This
-change discovers existing profiles through Shizuku Binder APIs and carries package,
-user ID and persistent serial through configuration, lists, group batches, recovery
-and shortcuts. Room migration preserves legacy assignments in their original user.
+Adds serial-aware multi-profile app identities, migration, lists and shortcuts,
+plus an explicit whole-profile No-VPN mode. Anubis pauses opted-in Work profiles
+through Shizuku before starting its VPN, confirms they have stopped, and restores
+only its journal-owned pauses after VPN disconnection. Conflicting per-app groups
+are rejected. Standard LauncherApps opens the correct profile instance without
+shell cross-user launch restrictions.
 
-Adds profile and app-type filtering, standard user icon badging, ownership-based
-freeze recovery, stale-profile rejection, and explicit handling of owner-enforced
-shell restrictions. Existing VPN controls stay scoped to the Anubis profile;
-foreign-profile launches require separate target-profile VPN verification.
+Recovery preserves external disables/pauses. Work VPN state is checked separately
+using strict parsing of the supported per-user diagnostic summary; unsupported
+formats fail closed. Shelter ownership, existing profile data and accounts remain
+in place. Selective Shelter hiding/unhiding is not part of this change.
 
-Validation: untouched upstream and feature debug builds; five JVM tests; API 36
-emulator tests for Room migration, independent policies, enumeration in Personal
-and Shelter Work, externally disabled state preservation, and safe rejection of
-Work operations/shortcuts under `no_debugging_features`.
-
-Not ready for submission: successful unrestricted Work freeze/launch and routing,
-OEM/version compatibility, reboot/reconnect, launcher pinning and full per-profile
-VPN orchestration remain unverified or unsupported. See WORK_PROFILE_SUPPORT.md.
-No profile policy, owner, data or authenticated session is reset or migrated.
+Validation: debug/test APK builds, JVM identity/policy/parser tests, and Android 16
+emulator integration for migration, enumeration, policy conflicts, persistent pause
+ownership, local/shortcut Work launches, real v2rayNG activation/disconnection and
+preservation of user-paused profiles. Physical-device, older Android/OEM, reboot,
+credential and end-to-end routing checks remain outstanding.
 
 AI-assisted development disclosure: implementation and tests were prepared with
-OpenAI Codex; maintainer/user review and device testing are required before merge.
+OpenAI Codex. Human review and further device testing are required before merge.

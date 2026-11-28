@@ -136,8 +136,20 @@
     <string name="settings_shizuku_value_not_installed">Не установлен</string>
     <string name="profiles_all">Все профили</string>
     <string name="apps_all">Все</string>
-    <string name="profile_shell_restricted">Доступ Shizuku запрещён владельцем профиля</string>
+    <string name="profile_shell_restricted">Управление отдельными приложениями через shell запрещено; пауза профиля доступна</string>
     <string name="profile_removed_error">Профиль удалён или заменён: %1$d/%2$d</string>
     <string name="profile_unavailable_error">Профиль %1$s недоступен (%2$s). Разблокируйте или возобновите его в настройках Android.</string>
-    <string name="profile_shell_access_error">Профиль %1$s (%2$d) запрещает доступ Shizuku (no_debugging_features). Владелец профиля должен разрешить отладку; Anubis не меняет эту политику.</string>
+    <string name="profile_shell_access_error">Профиль %1$s (%2$d) запрещает управление отдельными приложениями через shell (no_debugging_features). Используйте режим «Весь профиль без VPN» или существующий менеджер приложений.</string>
+    <string name="profile_policy_enable">Включить режим «Весь профиль без VPN»</string>
+    <string name="profile_policy_enabled">Весь профиль без VPN — отключить режим</string>
+    <string name="profile_policy_summary">Все приложения профиля приостанавливаются перед запуском VPN. После возобновления все доступные приложения могут работать одновременно.</string>
+    <string name="profile_policy_confirmation">Управлять всем профилем %1$s как одной группой «Без VPN»? Профиль будет приостановлен перед запуском VPN и возобновлён после подтверждения отключения VPN. Совместимы только назначения «Без VPN». Скрытые Shelter приложения останутся скрытыми. Профили, приостановленные другими средствами, автоматически не возобновляются.</string>
+    <string name="profile_policy_conflict">Режим всего профиля поддерживает только группу «Без VPN». Уберите несовместимые назначения перед включением или сначала отключите режим всего профиля.</string>
+    <string name="profile_policy_restore_first">Возобновите профиль через отключение VPN или «Восстановление» перед отключением режима.</string>
+    <string name="profile_policy_vpn_active">VPN ещё активен. Профиль остаётся приостановленным.</string>
+    <string name="profile_policy_paused_by_user">Профиль приостановлен или заблокирован вами либо его менеджером. Сначала возобновите и разблокируйте его там.</string>
+    <string name="profile_policy_use_controls">Для этого приложения управляется весь профиль. Возобновите его через управление VPN или «Восстановление».</string>
+    <string name="profile_resume_credentials">Android требует разблокировать профиль или не принял запрос. Возобновите профиль в настройках Android.</string>
+    <string name="profile_transition_timeout">Android не подтвердил переход профиля за отведённое время. Журнал восстановления сохранён.</string>
+    <string name="profile_policy_wait_for_vpn">Дождитесь завершения запуска VPN перед изменением политики профиля.</string>
 </resources>

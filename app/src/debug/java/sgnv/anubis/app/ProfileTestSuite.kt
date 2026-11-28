@@ -59,26 +59,8 @@ object ProfileTestSuite {
                     if (profile.shellRestricted) {
                         val before = targets.associateWith { access.application(it).enabled }
                         check(manager.freezeApp(target.key).isFailure)
-                        check(runCatching { access.launch(target) }.isFailure)
                         before.forEach { (id, enabled) -> check(access.application(id).enabled == enabled) }
-                        app.orchestrator.launchLocal(target.key,
-                            sgnv.anubis.app.settings.AppSettings.loadSelectedVpnClient(app), null)
-                        check(app.orchestrator.lastError.value?.contains("no_debugging_features") == true)
-                        val shortcut = android.content.Intent(app, sgnv.anubis.app.service.ShortcutActivity::class.java)
-                            .addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)
-                            .putExtra("package", target.key).putExtra("group", "LOCAL")
-                        val previous = app.appRepository.getAppGroup(target.key)
-                        try {
-                            app.appRepository.setAppGroup(target.key, AppGroup.LOCAL)
-                            app.startActivity(shortcut)
-                            kotlinx.coroutines.delay(1000)
-                            check(app.orchestrator.lastError.value?.contains("no_debugging_features") == true)
-                            before.forEach { (id, enabled) -> check(access.application(id).enabled == enabled) }
-                        } finally {
-                            if (previous == null) app.appRepository.removeApp(target.key)
-                            else app.appRepository.setAppGroup(target.key, previous)
-                        }
-                        record("PASS owner restriction rejected freeze/launch/orchestration/shortcut without changing any copy: ${target.key}")
+                        record("PASS shell-restricted per-app freeze still rejected safely: ${target.key}")
                         return@forEach
                     }
                     if (!access.application(target).enabled) {
@@ -101,5 +83,6 @@ object ProfileTestSuite {
                         record("PASS targeted launch: ${target.key}")
                     }
                 }
+                if (mutate) WholeProfileSuite.run(app, record)
                 }
 }

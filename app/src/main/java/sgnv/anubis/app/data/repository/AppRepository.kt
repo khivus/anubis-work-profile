@@ -1,5 +1,6 @@
 package sgnv.anubis.app.data.repository
 
+import kotlinx.coroutines.sync.withLock
 import android.content.Context
 import android.content.pm.ApplicationInfo
 import android.content.pm.PackageManager
@@ -27,7 +28,11 @@ class AppRepository(private val dao: ManagedAppDao, private val context: Context
     }
     suspend fun setAppGroup(packageName: String, group: AppGroup) {
         val id = target(packageName)
-        dao.insert(ManagedApp(id.packageName, group, id.userId, id.serial))
+        val policies = (context.applicationContext as AnubisApp).profilePolicies
+        policies.policyMutex.withLock {
+            policies.checkAssignment(id, group)
+            dao.insert(ManagedApp(id.packageName, group, id.userId, id.serial))
+        }
     }
     suspend fun removeApp(packageName: String) {
         val id = target(packageName)

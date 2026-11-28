@@ -75,7 +75,9 @@ fun AddAppSheet(
         val packagesToAssign = selectedPackages.toList()
         scope.launch {
             isApplying = true
-            viewModel.setAppsGroup(packagesToAssign, targetGroup)
+            if (!viewModel.setAppsGroup(packagesToAssign, targetGroup)) {
+                isApplying = false; return@launch
+            }
             Toast.makeText(context, context.getString(R.string.add_app_sheet_added_count, packagesToAssign.size), Toast.LENGTH_SHORT).show()
             onDismiss()
         }

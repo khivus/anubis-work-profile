@@ -289,7 +289,13 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         return pm.getUserBadgedIcon(drawable, android.os.UserHandle.getUserHandleForUid(target.userId * 100_000))
     }
 
-    fun isAppFrozen(packageName: String): Boolean = _installedApps.value.find { it.key == packageName }?.isDisabled ?: false
+    fun isAppFrozen(packageName: String): Boolean {
+        val app = _installedApps.value.find { it.key == packageName } ?: return false
+        return app.isDisabled || repository.profileSnapshot.value.any {
+            it.userId == app.identity.userId && it.serial == app.identity.serial &&
+                it.state == sgnv.anubis.app.data.model.ProfileState.PAUSED
+        }
+    }
 
     fun removeFromGroup(packageName: String) {
         viewModelScope.launch {
@@ -368,7 +374,9 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
 
     fun cycleAppGroup(packageName: String) {
         viewModelScope.launch {
-            repository.cycleGroup(packageName)
+            runCatching { repository.cycleGroup(packageName) }.onFailure {
+                repository.discoveryError.value = it.cause?.message ?: it.message; return@launch
+            }
             loadInstalledApps()
             loadGroupedApps()
         }
@@ -377,7 +385,9 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     /** Direct group assignment from the long-press sheet — issue #78. */
     fun setAppGroup(packageName: String, group: AppGroup) {
         viewModelScope.launch {
-            repository.setAppGroup(packageName, group)
+            runCatching { repository.setAppGroup(packageName, group) }.onFailure {
+                repository.discoveryError.value = it.cause?.message ?: it.message; return@launch
+            }
             loadInstalledApps()
             loadGroupedApps()
         }
@@ -391,14 +401,21 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     suspend fun setAppsGroup(
         packageNames: Collection<String>,
         group: AppGroup
-    ) {
+    ): Boolean {
+        val policies = (getApplication<Application>() as AnubisApp).profilePolicies
+        try {
+            packageNames.forEach { policies.checkAssignment(shizukuManager.profiles.identity(it), group) }
+        } catch (e: Exception) { repository.discoveryError.value = e.message; return false }
         for (packageName in packageNames) {
-            repository.setAppGroup(packageName, group)
+            runCatching { repository.setAppGroup(packageName, group) }.onFailure {
+                repository.discoveryError.value = it.cause?.message ?: it.message; return false
+            }
         }
         if (packageNames.isNotEmpty()) {
             loadInstalledApps()
             loadGroupedApps()
         }
+        return true
     }
 
     fun autoSelectRestricted() {
@@ -409,6 +426,23 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         }
     }
 
+    fun configureProfilePolicy(profile: sgnv.anubis.app.data.model.AndroidProfile, enabled: Boolean) {
+        viewModelScope.launch {
+            runCatching {
+                (getApplication<Application>() as AnubisApp).profilePolicies.configure(profile, enabled)
+                vpnClientManager.refreshVpnState()
+                if (enabled && (vpnActive.value || orchestrator.startingVpn)) (getApplication<Application>() as AnubisApp).profilePolicies.applyVpnState(true).getOrThrow()
+                refreshInstalledAppsSync()
+            }.onFailure { repository.discoveryError.value = it.cause?.message ?: it.message }
+        }
+    }
+
+    private suspend fun restoreOwnedProfiles(): Boolean {
+        val result = (getApplication<Application>() as AnubisApp).profilePolicies.applyVpnState(false)
+        if (result.isFailure) _recoveryError.value = result.exceptionOrNull()?.message
+        return result.isSuccess
+    }
+
     private val _recoveryError = MutableStateFlow<String?>(null)
     val recoveryError: StateFlow<String?> = _recoveryError
 
@@ -416,6 +450,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         _recoveryError.value = null
         if (!ensureShizukuReadyForAction()) return
         viewModelScope.launch {
+            if (!restoreOwnedProfiles()) return@launch
             val allManaged = (repository.getAllManagedPackages() + shizukuManager.ownedFrozenKeys()).distinct()
             var unfrozenCount = 0
             for (pkg in allManaged) {
@@ -444,6 +479,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         _recoveryError.value = null
         if (!ensureShizukuReadyForAction()) return
         viewModelScope.launch {
+            if (!restoreOwnedProfiles()) return@launch
             val allManaged = (repository.getAllManagedPackages() + shizukuManager.ownedFrozenKeys()).distinct()
             var unfrozenCount = 0
             for (pkg in allManaged) {
@@ -469,6 +505,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         _recoveryError.value = null
         if (!ensureShizukuReadyForAction()) return
         viewModelScope.launch {
+            if (!restoreOwnedProfiles()) return@launch
             val disabled = shizukuManager.ownedFrozenKeys()
             var unfrozenCount = 0
             for (pkg in disabled) {

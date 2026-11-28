@@ -86,6 +86,9 @@ fun AppListScreen(viewModel: MainViewModel, modifier: Modifier = Modifier) {
     val repository = (LocalContext.current.applicationContext as sgnv.anubis.app.AnubisApp).appRepository
     val profiles by repository.profileSnapshot.collectAsState()
     val profileError by repository.discoveryError.collectAsState()
+    val profilePolicies = (LocalContext.current.applicationContext as sgnv.anubis.app.AnubisApp).profilePolicies
+    val profileModes by profilePolicies.enabled.collectAsState()
+    var confirmProfile by remember { mutableStateOf<sgnv.anubis.app.data.model.AndroidProfile?>(null) }
     val allApps by viewModel.installedApps.collectAsState()
     // Observing this triggers recomposition when any app is frozen/unfrozen externally
     // (e.g. via the Home screen context menu). Without this, app.isDisabled stays stale
@@ -294,6 +297,15 @@ fun AppListScreen(viewModel: MainViewModel, modifier: Modifier = Modifier) {
                 }
             }
         }
+        profiles.firstOrNull { it.userId == profileId && it.type.contains("MANAGED") }?.let { profile ->
+            val enabled = "${profile.userId}:${profile.serial}" in profileModes
+            OutlinedButton(onClick = {
+                if (enabled) viewModel.configureProfilePolicy(profile, false) else confirmProfile = profile
+            }) {
+                Text(stringResource(if (enabled) R.string.profile_policy_enabled else R.string.profile_policy_enable))
+            }
+            Text(stringResource(R.string.profile_policy_summary), style = MaterialTheme.typography.bodySmall)
+        }
         TabRow(selectedTabIndex = selectedTab) {
             Tab(
                 selected = selectedTab == 0,
@@ -400,6 +412,15 @@ fun AppListScreen(viewModel: MainViewModel, modifier: Modifier = Modifier) {
         }
     }
 
+    confirmProfile?.let { profile ->
+        AlertDialog(onDismissRequest = { confirmProfile = null },
+            title = { Text(stringResource(R.string.profile_policy_enable)) },
+            text = { Text(stringResource(R.string.profile_policy_confirmation, profile.name)) },
+            confirmButton = { TextButton(onClick = {
+                viewModel.configureProfilePolicy(profile, true); confirmProfile = null
+            }) { Text(stringResource(R.string.common_done)) } },
+            dismissButton = { TextButton(onClick = { confirmProfile = null }) { Text(stringResource(R.string.common_cancel)) } })
+    }
     pendingFirstAdd?.let { pkg ->
         AlertDialog(
             onDismissRequest = dismissFirstAddDialog,

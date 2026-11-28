@@ -60,6 +60,14 @@ class BackupRepository(
             backup.groups.mapValues { (_, packages) -> packages.map { appRepository.canonicalKey(it) } }
         } catch (e: Exception) { return Result.failure(IllegalArgumentException("Invalid profile identity in backup", e)) }
 
+        // Validate policy conflicts before replacing any existing group assignments.
+        try {
+            val app = context.applicationContext as sgnv.anubis.app.AnubisApp
+            canonicalGroups.forEach { (group, keys) ->
+                keys.forEach { app.profilePolicies.checkAssignment(sgnv.anubis.app.data.model.AppIdentity.parse(it), group) }
+            }
+        } catch (e: Exception) { return Result.failure(e) }
+
         // REPLACE wipes everything first so apps that moved out of any group in the
         // backup also disappear locally. MERGE keeps existing assignments and only
         // adds packages we don't currently track.
