@@ -1,4 +1,14 @@
-# Anubis
+# Anubis Work Profile
+
+An unofficial fork of [Anubis](https://github.com/sogonov/anubis), based on upstream 0.1.6-beta.1. The fork changes were developed with AI assistance (OpenAI Codex).
+
+- **Work profiles.** Browse and launch the personal or work copy of an app and manage their assignments separately.
+- **Optional Work profile pause.** In **Applications → Work**, allow Anubis to pause the entire profile while VPN is on and resume it after VPN disconnects. If your profile manager blocks individual freezing, Work apps receive no freeze protection with this switch off.
+- **Clearer app filters and language settings.** Profile and User/System tabs replace the combined views. Choose English or Russian from **Settings → Language**.
+
+Both APKs from [Releases](https://github.com/khivus/anubis/releases) install alongside the original. **Anubis Work Profile** is the optimized build for everyday use. **Anubis Work Profile (Debug)** is the diagnostic build. They have separate app settings and each needs its own Shizuku authorization.
+
+## Upstream Anubis
 
 Android app manager with VPN integration. Manages groups of apps by freezing/unfreezing them based on VPN connection state.
 

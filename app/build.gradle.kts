@@ -20,12 +20,12 @@ android {
     bundle { language { enableSplit = false } }
 
     defaultConfig {
-        applicationId = "sgnv.anubis.app"
+        applicationId = "sgnv.anubis.app.workprofile"
         testInstrumentationRunner = "sgnv.anubis.app.ProfileIntegration"
         minSdk = 29
         targetSdk = 34
-        versionCode = 11
-        versionName = "0.1.6-beta.1"
+        versionCode = 12
+        versionName = "0.1.6-beta.2"
         buildConfigField("boolean", "IS_NIGHTLY", "false")
         buildConfigField("String", "NIGHTLY_SHA", "\"\"")
     }
@@ -35,10 +35,10 @@ android {
             val props = Properties().apply {
                 rootProject.file("signing.properties").takeIf { it.exists() }?.inputStream()?.use { load(it) }
             }
-            storeFile = rootProject.file(props.getProperty("storeFile", "release.keystore"))
-            storePassword = props.getProperty("storePassword", "")
-            keyAlias = props.getProperty("keyAlias", "")
-            keyPassword = props.getProperty("keyPassword", "")
+            storeFile = rootProject.file(System.getenv("ANUBIS_FORK_KEYSTORE") ?: props.getProperty("storeFile", "release.keystore"))
+            storePassword = System.getenv("ANUBIS_FORK_KEY_PASSWORD") ?: props.getProperty("storePassword", "")
+            keyAlias = System.getenv("ANUBIS_FORK_KEY_ALIAS") ?: props.getProperty("keyAlias", "")
+            keyPassword = System.getenv("ANUBIS_FORK_KEY_PASSWORD") ?: props.getProperty("keyPassword", "")
         }
         // Nightly key comes from CI env (see .github/workflows/nightly.yml); it is
         // deliberately separate from the release key.
@@ -53,8 +53,12 @@ android {
     }
 
     buildTypes {
-        debug { applicationIdSuffix = ".workprofile" }
+        debug {
+            resValue("string", "installed_app_name", "Anubis Work Profile (Debug)")
+        }
         release {
+            applicationIdSuffix = ".release"
+            resValue("string", "installed_app_name", "Anubis Work Profile")
             isMinifyEnabled = true
             signingConfig = signingConfigs.getByName("release")
             proguardFiles(
@@ -67,6 +71,7 @@ android {
         create("nightly") {
             initWith(getByName("release"))
             applicationIdSuffix = ".nightly"
+            resValue("string", "installed_app_name", "Anubis Work Profile (Nightly)")
             versionNameSuffix = "-nightly.$nightlySha"
             // Local builds without the CI key fall back to the debug key.
             signingConfig = signingConfigs.findByName("nightly") ?: signingConfigs.getByName("debug")

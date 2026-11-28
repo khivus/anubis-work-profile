@@ -25,9 +25,9 @@ import java.net.URL
  */
 object UpdateChecker {
 
-    private const val API_LATEST_URL = "https://api.github.com/repos/sogonov/anubis/releases/latest"
-    private const val API_LIST_URL = "https://api.github.com/repos/sogonov/anubis/releases?per_page=5"
-    private const val API_NIGHTLY_URL = "https://api.github.com/repos/sogonov/anubis/releases/tags/nightly"
+    private const val API_LATEST_URL = "https://api.github.com/repos/khivus/anubis/releases/latest"
+    private const val API_LIST_URL = "https://api.github.com/repos/khivus/anubis/releases?per_page=5"
+    private const val API_NIGHTLY_URL = "https://api.github.com/repos/khivus/anubis/releases/tags/nightly"
     private const val NIGHTLY_TAG = "nightly"
     private val NIGHTLY_APK_REGEX = Regex("""anubis-nightly-([0-9a-f]+)\.apk""", RegexOption.IGNORE_CASE)
     private const val PREFS = "settings"
@@ -126,7 +126,7 @@ object UpdateChecker {
                     val a = assets.getJSONObject(i)
                     val name = a.optString("name")
                     if (name.endsWith(".apk", ignoreCase = true) &&
-                        !name.contains("debug", ignoreCase = true)
+                        (name.contains("debug", ignoreCase = true) == BuildConfig.DEBUG)
                     ) {
                         found = a.optString("browser_download_url")
                         break
