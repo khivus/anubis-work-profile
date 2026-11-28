@@ -189,4 +189,5 @@
     <string name="widget_vpn_off">VPN выкл</string>
     <string name="widget_paused">Пауза</string>
     <string name="widget_active">Активен</string>
+    <string name="shelter_delay_input">Задержка перед VPN (сек.)</string><string name="shelter_delay_save">Сохранить</string>
 </resources>

@@ -174,4 +174,5 @@
     <string name="widget_vpn_off">VPN OFF</string>
     <string name="widget_paused">Paused</string>
     <string name="widget_active">Active</string>
+    <string name="shelter_delay_input">Delay before VPN (seconds)</string><string name="shelter_delay_save">Save</string>
 </resources>

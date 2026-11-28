@@ -116,7 +116,7 @@ fun SettingsScreen(
             "pause" to R.string.control_pause
         ).forEach { (action, labelId) ->
             val label = stringResource(labelId)
-            TextButton(onClick = { viewModel.createControlShortcut(action, label) }) { Text(label) }
+            TextButton(onClick = { viewModel.createControlShortcut(action) }) { Text(label) }
         }
         Spacer(Modifier.height(24.dp))
         val shelterPrefs = remember { sgnv.anubis.app.settings.AppSettings.prefs(languageContext) }
@@ -136,15 +136,27 @@ fun SettingsScreen(
                 }
                 Text(stringResource(R.string.shelter_freeze_help), style = typography.bodySmall)
                 if (shelterEnabled) {
-                    Text(stringResource(R.string.shelter_freeze_delay, shelterDelay))
-                    androidx.compose.material3.Slider(
-                        value = shelterDelay.toFloat(),
-                        onValueChange = {
-                            shelterDelay = it.toInt().coerceIn(1, 30)
-                            shelterPrefs.edit().putInt(sgnv.anubis.app.settings.AppSettings.KEY_SHELTER_FREEZE_DELAY, shelterDelay).apply()
-                        },
-                        valueRange = 1f..30f, steps = 28
+                    var delayInput by androidx.compose.runtime.saveable.rememberSaveable(shelterDelay) {
+                        mutableStateOf(shelterDelay.toString())
+                    }
+                    val seconds = delayInput.toIntOrNull()?.takeIf { it in 1..30 }
+                    androidx.compose.material3.OutlinedTextField(
+                        value = delayInput,
+                        onValueChange = { if (it.length <= 2 && it.all { c -> c in '0'..'9' }) delayInput = it },
+                        label = { Text(stringResource(R.string.shelter_delay_input)) },
+                        supportingText = { Text("1–30") },
+                        isError = delayInput.isNotEmpty() && seconds == null,
+                        singleLine = true,
+                        keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(
+                            keyboardType = androidx.compose.ui.text.input.KeyboardType.Number
+                        )
                     )
+                    TextButton(enabled = seconds != null && seconds != shelterDelay, onClick = {
+                        seconds?.let {
+                            shelterPrefs.edit().putInt(sgnv.anubis.app.settings.AppSettings.KEY_SHELTER_FREEZE_DELAY, it).apply()
+                            shelterDelay = it
+                        }
+                    }) { Text(stringResource(R.string.shelter_delay_save)) }
                 }
             }
         }

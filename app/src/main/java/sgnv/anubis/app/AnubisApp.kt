@@ -4,6 +4,7 @@ import android.app.Application
 import android.app.NotificationChannel
 import android.app.NotificationManager
 import android.os.Build
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -82,7 +83,7 @@ class AnubisApp : Application() {
         }
 
         createNotificationChannel()
-        runCatching { sgnv.anubis.app.service.LauncherControls.updatePinned(this) }
+
 
         // Init Shizuku once — all components share this instance
         shizukuManager = ShizukuManager(this)
@@ -91,6 +92,7 @@ class AnubisApp : Application() {
         // Start VPN monitoring at process level — VpnClientManager's NetworkCallback
         // and _vpnActive StateFlow are shared by UI and VpnMonitorService.
         vpnClientManager.startMonitoringVpn()
+        scope.launch { sgnv.anubis.app.service.LauncherControls.observe(this@AnubisApp) }
     }
 
     override fun onConfigurationChanged(newConfig: android.content.res.Configuration) {

@@ -385,13 +385,11 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         }
     }
 
-    fun createControlShortcut(action: String, label: String) {
+    fun createControlShortcut(action: String) {
         val manager = app.getSystemService(ShortcutManager::class.java) ?: return
         if (!manager.isRequestPinShortcutSupported) return
-        manager.requestPinShortcut(ShortcutInfo.Builder(app, "control_" + action)
-            .setShortLabel(label).setIcon(sgnv.anubis.app.service.LauncherControls.icon(app, action))
-            .setIntent(Intent(app, sgnv.anubis.app.service.ControlShortcutActivity::class.java)
-                .setAction(action)).build(), null)
+        val active = if (action == "pause") !orchestrator.paused.value else vpnActive.value
+        manager.requestPinShortcut(sgnv.anubis.app.service.LauncherControls.shortcut(app, action, active), null)
     }
 
     fun cycleAppGroup(packageName: String) {

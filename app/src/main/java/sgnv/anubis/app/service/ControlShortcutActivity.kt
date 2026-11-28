@@ -8,12 +8,30 @@ import sgnv.anubis.app.AnubisApp
 class ControlShortcutActivity : Activity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        window.addFlags(android.view.WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE)
         if (savedInstanceState == null) {
             when (intent.action) {
-                "vpn", "shelter_vpn" -> StealthWidgetService.toggle(this)
+                                "vpn", "shelter_vpn" -> {
+                    val handler = android.os.Handler(mainLooper)
+                    StealthWidgetService.toggle(this, object : android.os.ResultReceiver(handler) {
+                        override fun onReceiveResult(resultCode: Int, resultData: Bundle?) {
+                            if (isFinishing || isDestroyed) return
+                            resultData?.getString(StealthWidgetService.RESULT_MESSAGE)?.let {
+                                android.widget.Toast.makeText(this@ControlShortcutActivity, it,
+                                    android.widget.Toast.LENGTH_SHORT).show()
+                            }
+                            finish()
+                        }
+                    })
+                    handler.postDelayed({ if (!isDestroyed) finish() }, 100_000)
+                    return
+                }
                 "pause" -> {
                     val app = application as AnubisApp
-                    app.orchestrator.setPaused(!app.orchestrator.paused.value)
+                    val paused = !app.orchestrator.paused.value
+                    app.orchestrator.setPaused(paused)
+                    android.widget.Toast.makeText(this, LauncherControls.label("pause", !paused),
+                        android.widget.Toast.LENGTH_SHORT).show()
                 }
             }
         }

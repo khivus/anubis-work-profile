@@ -6,6 +6,9 @@ An unofficial fork of [Anubis](https://github.com/sogonov/anubis), based on upst
 - **Optional Work profile pause.** In **Applications → Work**, allow Anubis to pause the entire profile while VPN is on and resume it after VPN disconnects. If your profile manager blocks individual freezing, Work apps receive no freeze protection with this switch off.
 - **Clearer app filters and language settings.** Profile and User/System tabs replace the combined views. Choose English or Russian from **Settings → Language**.
 
+- **Shelter integration.** Launch a Shelter-frozen Work app via its Anubis shortcut. Optionally ask Shelter to freeze its auto-freeze list before VPN starts, with a configurable delay.
+- **Launcher controls.** VPN and Anubis pause shortcuts show their current state and give brief feedback after use. Add app shortcuts from a group in sequence, or use the Stealth widget with its status below the icon.
+
 Both APKs from [Releases](https://github.com/khivus/anubis/releases) install alongside the original. **Anubis Work Profile** is the optimized build for everyday use. **Anubis Work Profile (Debug)** is the diagnostic build. They have separate app settings and each needs its own Shizuku authorization.
 
 ## Upstream Anubis

@@ -8,6 +8,10 @@ import android.app.Service
 import android.content.Context
 import android.content.Intent
 import android.os.IBinder
+import android.os.ResultReceiver
+import android.os.Bundle
+
+import sgnv.anubis.app.shizuku.shizukuUnavailableMessageRes
 import sgnv.anubis.app.AnubisApp
 import sgnv.anubis.app.settings.AppSettings
 import sgnv.anubis.app.shizuku.ShizukuStatus
@@ -32,13 +36,13 @@ class StealthWidgetService : Service() {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
-        if (intent?.action == ACTION_TOGGLE) doToggle()
+        if (intent?.action == ACTION_TOGGLE) doToggle(intent.getParcelableExtra<ResultReceiver>(EXTRA_RESULT_RECEIVER))
         return START_NOT_STICKY
     }
 
     override fun onBind(intent: Intent?): IBinder? = null
 
-    private fun doToggle() {
+    private fun doToggle(receiver: ResultReceiver?) {
         val app = applicationContext as AnubisApp
         val shizukuManager = app.shizukuManager
 
@@ -46,6 +50,9 @@ class StealthWidgetService : Service() {
         // otherwise the user sees a flash of the working state that immediately
         // reverts to the real VPN state in the finally block.
         if (shizukuManager.status.value != ShizukuStatus.READY) {
+            if (receiver != null) shizukuUnavailableMessageRes(shizukuManager.status.value)?.let {
+                sendResult(receiver, AppText.get(it))
+            }
             stopSelf()
             return
         }
@@ -67,6 +74,7 @@ class StealthWidgetService : Service() {
         )
 
         scope.launch {
+            var result: String? = null
             try {
                 shizukuManager.awaitUserService()
 
@@ -108,13 +116,24 @@ class StealthWidgetService : Service() {
                 }
 
                 progressJob.cancel()
+                if (receiver != null) {
+                    vpnClientManager.refreshVpnState()
+                    result = orchestrator.lastError.value ?: AppText.get(
+                        if (vpnClientManager.vpnActive.value) R.string.widget_vpn_on else R.string.widget_vpn_off
+                    )
+                }
             } finally {
+                sendResult(receiver, result)
                 // Always reset widget to real VPN state — covers normal completion,
                 // timeout, and any unexpected exception.
                 StealthWidgetProvider.updateAllWidgets(this@StealthWidgetService)
                 stopSelf()
             }
         }
+    }
+
+    private fun sendResult(receiver: ResultReceiver?, message: String?) {
+        receiver?.send(0, Bundle().apply { putString(RESULT_MESSAGE, message) })
     }
 
     override fun onDestroy() {
@@ -124,16 +143,19 @@ class StealthWidgetService : Service() {
 
     companion object {
         const val ACTION_TOGGLE = "sgnv.anubis.app.WIDGET_DO_TOGGLE"
+        private const val EXTRA_RESULT_RECEIVER = "result_receiver"
+        const val RESULT_MESSAGE = "message"
         private const val VPN_CONNECT_TIMEOUT_MS = 15_000L
 
         // Freeze/unfreeze timeout per app is 5 s (ShizukuManager.BINDER_OP_TIMEOUT_MS).
         // Budget: awaitUserService 500 ms + freeze batch ~10 s + VPN connect 15 s + margin.
         private const val TOTAL_TOGGLE_TIMEOUT_MS = 40_000L
 
-        fun toggle(context: Context) {
+        fun toggle(context: Context, receiver: ResultReceiver? = null) {
             context.startService(
                 Intent(context, StealthWidgetService::class.java).apply {
                     action = ACTION_TOGGLE
+                    putExtra(EXTRA_RESULT_RECEIVER, receiver)
                 }
             )
         }

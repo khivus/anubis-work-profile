@@ -24,8 +24,8 @@ android {
         testInstrumentationRunner = if (providers.gradleProperty("automaticShelterIntegration").isPresent) "sgnv.anubis.app.AutomaticShelterIntegration" else if (providers.gradleProperty("shelterIntegration").isPresent) "sgnv.anubis.app.ShelterLaunchIntegration" else "sgnv.anubis.app.ProfileIntegration"
         minSdk = 29
         targetSdk = 34
-        versionCode = 12
-        versionName = "0.1.6-beta.2"
+        versionCode = 13
+        versionName = "0.1.6"
         buildConfigField("boolean", "IS_NIGHTLY", "false")
         buildConfigField("String", "NIGHTLY_SHA", "\"\"")
     }
