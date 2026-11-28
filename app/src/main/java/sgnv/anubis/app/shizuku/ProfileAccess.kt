@@ -82,7 +82,7 @@ class ProfileAccess(private val context: Context, private val shizuku: ShizukuMa
     fun application(target: AppIdentity): ApplicationInfo {
         validate(target, requireActive = false)
         return call(pm(), "getApplicationInfo", target.packageName,
-            flags(PackageManager.MATCH_DISABLED_COMPONENTS), target.userId) as? ApplicationInfo
+            flags(PackageManager.MATCH_DISABLED_COMPONENTS or PackageManager.MATCH_UNINSTALLED_PACKAGES), target.userId) as? ApplicationInfo
             ?: error(AppText.get(R.string.text_application_is_not_installed_in_profile, target.userId))
     }
     fun enabledState(target: AppIdentity): Int {
@@ -162,6 +162,53 @@ class ProfileAccess(private val context: Context, private val shizuku: ShizukuMa
             @Suppress("UNREACHABLE_CODE") false
         }
         check(confirmed == true) { context.getString(sgnv.anubis.app.R.string.profile_transition_timeout) }
+    }
+
+    private fun isHidden(target: AppIdentity): Boolean =
+        call(pm(), "getApplicationInfo", target.packageName,
+            flags(PackageManager.MATCH_DISABLED_COMPONENTS), target.userId) == null
+
+    /** Delegate hidden Work apps to their profile owner after VPN/profile preparation. */
+    suspend fun launchViaShelter(target: AppIdentity): Boolean {
+        val profile = validate(target, requireActive = false)
+        if (target.userId == ownUserId || !profile.type.contains("MANAGED")) return false
+        check(profile.state == ProfileState.ACTIVE) {
+            AppText.get(R.string.profile_policy_paused_by_user)
+        }
+        val owner = call(shizuku.asInterface("android.app.admin.IDevicePolicyManager", "device_policy"),
+            "getProfileOwnerAsUser", target.userId) as? android.content.ComponentName
+        if (owner?.packageName != "net.typeblog.shelter") return false
+        val hidden = isHidden(target)
+        if (!hidden) return false
+        val parent = call(shizuku.asInterface("android.os.IUserManager", "user"),
+            "getProfileParent", target.userId) ?: error(AppText.get(R.string.shelter_launch_failed))
+        check(parent.javaClass.getField("id").getInt(parent) == ownUserId) {
+            AppText.get(R.string.shelter_launch_failed)
+        }
+        check(profiles().count { it.type.contains("MANAGED") } == 1) {
+            AppText.get(R.string.shelter_launch_failed)
+        }
+        val info = application(target)
+        check(info.flags and ApplicationInfo.FLAG_INSTALLED != 0 && info.enabled) {
+            AppText.get(R.string.shelter_launch_failed)
+        }
+        val intent = Intent("net.typeblog.shelter.action.PUBLIC_UNFREEZE_AND_LAUNCH")
+            .setComponent(android.content.ComponentName(owner.packageName, "net.typeblog.shelter.ui.DummyActivity"))
+            .addCategory(Intent.CATEGORY_DEFAULT)
+            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            .putExtra("packageName", target.packageName)
+        kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Main) { context.startActivity(intent) }
+        val unhidden = kotlinx.coroutines.withTimeoutOrNull(10_000L) {
+            while (isHidden(target)) {
+                kotlinx.coroutines.delay(100)
+                validate(target, requireActive = false).also {
+                    check(it.state == ProfileState.ACTIVE) { AppText.get(R.string.shelter_launch_failed) }
+                }
+            }
+            true
+        } ?: false
+        check(unhidden) { AppText.get(R.string.shelter_launch_failed) }
+        return true
     }
 
     fun launch(target: AppIdentity) {

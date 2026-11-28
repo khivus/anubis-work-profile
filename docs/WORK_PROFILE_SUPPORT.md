@@ -187,3 +187,25 @@ Pre-Android-13 language switching and physical-device/OEM layouts remain unteste
 Language dropdown follow-up: debug build passed; the dropdown opened and switched
 Russian -> English -> Russian through the emulator UI. No profile or VPN policy
 behavior changed. Performance with 30 Work apps has not been measured.
+
+
+## Shelter launch bridge (local follow-up)
+
+Hidden Work apps in No VPN delegate to the verified Shelter profile owner after
+the existing VPN-off and profile-resume checks. Personal Shelter receives
+PUBLIC_UNFREEZE_AND_LAUNCH for the selected package and handles unhide, launch and
+its own auto-freeze registration. Anubis waits for package visibility and reports
+a localized timeout error. Visible apps keep the LauncherApps path. The bridge
+requires a single managed profile belonging to the current parent user.
+
+With explicit user authorization, the emulator Zindan profile was replaced by
+standard F-Droid Shelter 1.9.1 (445), user 11. CheckVPN was cloned and frozen through
+Shelter. Instrumentation passed hidden-package lookup, serial rejection and the
+actual Anubis ShortcutActivity handoff. Work CheckVPN became visible and foreground.
+VPN was already off. VPN-on pause/resume with this replacement profile, screen-lock
+auto-freeze and physical-device NFC remain unverified.
+
+Build the targeted test with assembleDebugAndroidTest -PshelterIntegration.
+Install its APK, then run the instrumentation component
+sgnv.anubis.app.workprofile.test/sgnv.anubis.app.ShelterLaunchIntegration.
+Freeze Work CheckVPN through Shelter before each test.

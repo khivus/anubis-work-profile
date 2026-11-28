@@ -451,6 +451,12 @@ class StealthOrchestrator(
                 .onFailure { AppLogger.e(TAG, "Cannot re-pause profile after VPN verification failure", it) }
             return
         }
+        val shelterLaunch = runCatching { shizukuManager.profiles.launchViaShelter(localTarget) }
+        logShizukuFailure("launchLocal.shelter", packageName, shelterLaunch.map { Unit })
+        if (shelterLaunch.isFailure || shelterLaunch.getOrDefault(false)) {
+            bumpVersion()
+            return
+        }
         if (shizukuManager.isAppFrozen(packageName)) {
             val result = shizukuManager.unfreezeApp(packageName)
             logShizukuFailure("launchLocal.unfreezeApp", packageName, result)

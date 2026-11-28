@@ -248,7 +248,7 @@ class ShizukuManager(private val context: Context) {
     }.getOrDefault(false)
 
     fun isAppInstalled(packageName: String): Boolean = runCatching {
-        profiles.application(profiles.identity(packageName)); true
+        profiles.application(profiles.identity(packageName)).flags and android.content.pm.ApplicationInfo.FLAG_INSTALLED != 0
     }.getOrDefault(false)
     /**
      * Run a shell command and return its stdout output.

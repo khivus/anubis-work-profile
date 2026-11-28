@@ -169,4 +169,5 @@
     <string name="work_home_count">На главной: %1$d</string>
     <string name="work_profile_disabled_restricted">Выключено: Anubis не защищает рабочие приложения от VPN — заморозка по отдельности запрещена. Включите этот переключатель для приостановки всего профиля. Просмотр и запуск приложений доступны.</string>
     <string name="work_profile_disabled">Выключено: Anubis не приостанавливает весь рабочий профиль при включении VPN.</string>
+    <string name="shelter_launch_failed">Shelter не открыл приложение. Проверьте разрешения Shelter и его настройки запуска, затем повторите.</string>
 </resources>

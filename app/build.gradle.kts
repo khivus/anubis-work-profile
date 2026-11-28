@@ -21,7 +21,7 @@ android {
 
     defaultConfig {
         applicationId = "sgnv.anubis.app.workprofile"
-        testInstrumentationRunner = "sgnv.anubis.app.ProfileIntegration"
+        testInstrumentationRunner = if (providers.gradleProperty("shelterIntegration").isPresent) "sgnv.anubis.app.ShelterLaunchIntegration" else "sgnv.anubis.app.ProfileIntegration"
         minSdk = 29
         targetSdk = 34
         versionCode = 12
