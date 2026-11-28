@@ -80,7 +80,7 @@ class StealthWidgetService : Service() {
 
                 // Hard ceiling for the entire operation so the widget never gets
                 // permanently stuck in an intermediate state if something hangs.
-                withTimeoutOrNull(TOTAL_TOGGLE_TIMEOUT_MS) {
+                withTimeoutOrNull(TOTAL_TOGGLE_TIMEOUT_MS + AppSettings.shelterFreezeDelayMillis(this@StealthWidgetService) + 10_000L) {
                     if (willBeActive) {
                         orchestrator.enable(client)
                         // join() ensures any in-flight updateAllWidgets() inside

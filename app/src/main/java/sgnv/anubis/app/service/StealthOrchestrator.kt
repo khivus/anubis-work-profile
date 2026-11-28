@@ -194,7 +194,7 @@ class StealthOrchestrator(
             TOTAL_OP_TIMEOUT_MS
         }
         try {
-            val finished = withTimeoutOrNull(ceilingMs) {
+            val finished = withTimeoutOrNull(ceilingMs + AppSettings.shelterFreezeDelayMillis(context) + 10_000L) {
                 job.join(); true
             } ?: false
             if (!finished) {
@@ -241,6 +241,14 @@ class StealthOrchestrator(
             return
         }
 
+        val shelterDelay = AppSettings.shelterFreezeDelayMillis(context)
+        if (shelterDelay > 0) {
+            _progressText.value = AppText.get(R.string.shelter_freeze_waiting)
+            val preparation = runCatching { shizukuManager.profiles.freezeShelterBeforeVpn(shelterDelay) }
+            logShizukuFailure("prepareShelter", "net.typeblog.shelter", preparation)
+            if (preparation.isFailure) { fail(_lastError.value ?: AppText.get(R.string.shelter_launch_failed)); return }
+        }
+        kotlinx.coroutines.currentCoroutineContext().ensureActive()
         _progressText.value = AppText.get(R.string.text_freezing)
         val mutex = (context.applicationContext as AnubisApp).groupOpMutex
         val benchStart = System.currentTimeMillis()

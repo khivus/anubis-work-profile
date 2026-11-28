@@ -166,4 +166,12 @@
     <string name="batch_shortcuts_done">All shortcuts processed.</string>
     <string name="batch_shortcuts_add">Add shortcut</string>
     <string name="batch_shortcuts_skip">Skip</string>
+    <string name="shelter_freeze_setting">Freeze Shelter apps before VPN</string>
+    <string name="shelter_freeze_help">Before Anubis starts VPN, ask Shelter to freeze its auto-freeze list and wait the selected delay. Applies to app shortcuts, the Stealth widget and VPN controls. The delay is a grace period, not confirmation that freezing finished.</string>
+    <string name="shelter_freeze_delay">Wait %1$d seconds before VPN</string>
+    <string name="shelter_freeze_waiting">Freezing Shelter apps…</string>
+    <string name="widget_vpn_on">VPN ON</string>
+    <string name="widget_vpn_off">VPN OFF</string>
+    <string name="widget_paused">Paused</string>
+    <string name="widget_active">Active</string>
 </resources>

@@ -168,6 +168,35 @@ class ProfileAccess(private val context: Context, private val shizuku: ShizukuMa
         call(pm(), "getApplicationInfo", target.packageName,
             flags(PackageManager.MATCH_DISABLED_COMPONENTS), target.userId) == null
 
+    /** Request Shelter's own auto-freeze list, then wait the user-configured grace period. */
+    suspend fun freezeShelterBeforeVpn(waitMillis: Long) {
+        val profile = profiles().singleOrNull { it.type.contains("MANAGED") }
+            ?: error(AppText.get(R.string.shelter_launch_failed))
+        val owner = call(shizuku.asInterface("android.app.admin.IDevicePolicyManager", "device_policy"),
+            "getProfileOwnerAsUser", profile.userId) as? android.content.ComponentName
+        check(owner?.packageName == "net.typeblog.shelter") { AppText.get(R.string.shelter_launch_failed) }
+        if (profile.state == ProfileState.PAUSED) return
+        check(profile.state == ProfileState.ACTIVE) { AppText.get(R.string.shelter_launch_failed) }
+        val parent = call(shizuku.asInterface("android.os.IUserManager", "user"),
+            "getProfileParent", profile.userId) ?: error(AppText.get(R.string.shelter_launch_failed))
+        check(parent.javaClass.getField("id").getInt(parent) == ownUserId) {
+            AppText.get(R.string.shelter_launch_failed)
+        }
+        // Shell starts the personal instance even when a widget invoked Anubis in the background.
+        val output = shizuku.runCommandWithOutput("am", "start", "-W", "--user", ownUserId.toString(),
+            "-n", "net.typeblog.shelter/.ui.DummyActivity",
+            "-f", "0x10008000",
+            "-a", "net.typeblog.shelter.action.PUBLIC_FREEZE_ALL",
+            "-c", Intent.CATEGORY_DEFAULT)
+        check(output != null && output.contains("Status: ok") &&
+            !output.contains("Error:") && !output.contains("Exception")) {
+            AppText.get(R.string.shelter_launch_failed)
+        }
+        kotlinx.coroutines.delay(waitMillis)
+        validate(AppIdentity("net.typeblog.shelter", profile.userId, profile.serial), requireActive = false)
+        sgnv.anubis.app.util.AppLogger.i("ShelterPreparation", "Freeze request sent; configured delay elapsed")
+    }
+
     /** Delegate hidden Work apps to their profile owner after VPN/profile preparation. */
     suspend fun launchViaShelter(target: AppIdentity): Boolean {
         val profile = validate(target, requireActive = false)

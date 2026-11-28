@@ -82,6 +82,7 @@ class AnubisApp : Application() {
         }
 
         createNotificationChannel()
+        runCatching { sgnv.anubis.app.service.LauncherControls.updatePinned(this) }
 
         // Init Shizuku once — all components share this instance
         shizukuManager = ShizukuManager(this)

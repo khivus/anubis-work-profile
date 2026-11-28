@@ -112,12 +112,41 @@ fun SettingsScreen(
         Spacer(Modifier.height(24.dp))
         Text(stringResource(R.string.control_shortcuts), style = typography.titleMedium, fontWeight = FontWeight.Bold)
         listOf(
-            Triple("vpn", R.string.control_vpn, R.drawable.ic_shield),
-            Triple("pause", R.string.control_pause, R.drawable.ic_pause),
-            Triple("shelter_vpn", R.string.control_shelter_vpn, R.drawable.ic_shield)
-        ).forEach { (action, labelId, icon) ->
+            "vpn" to R.string.control_vpn,
+            "pause" to R.string.control_pause
+        ).forEach { (action, labelId) ->
             val label = stringResource(labelId)
-            TextButton(onClick = { viewModel.createControlShortcut(action, label, icon) }) { Text(label) }
+            TextButton(onClick = { viewModel.createControlShortcut(action, label) }) { Text(label) }
+        }
+        Spacer(Modifier.height(24.dp))
+        val shelterPrefs = remember { sgnv.anubis.app.settings.AppSettings.prefs(languageContext) }
+        var shelterEnabled by remember { mutableStateOf(shelterPrefs.getBoolean(
+            sgnv.anubis.app.settings.AppSettings.KEY_SHELTER_FREEZE_BEFORE_VPN, false)) }
+        var shelterDelay by remember { mutableStateOf(shelterPrefs.getInt(
+            sgnv.anubis.app.settings.AppSettings.KEY_SHELTER_FREEZE_DELAY, 3).coerceIn(1, 30)) }
+        Card(Modifier.fillMaxWidth()) {
+            Column(Modifier.padding(16.dp)) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text(stringResource(R.string.shelter_freeze_setting), modifier = Modifier.weight(1f),
+                        style = typography.titleMedium)
+                    androidx.compose.material3.Switch(checked = shelterEnabled, onCheckedChange = {
+                        shelterEnabled = it
+                        shelterPrefs.edit().putBoolean(sgnv.anubis.app.settings.AppSettings.KEY_SHELTER_FREEZE_BEFORE_VPN, it).apply()
+                    })
+                }
+                Text(stringResource(R.string.shelter_freeze_help), style = typography.bodySmall)
+                if (shelterEnabled) {
+                    Text(stringResource(R.string.shelter_freeze_delay, shelterDelay))
+                    androidx.compose.material3.Slider(
+                        value = shelterDelay.toFloat(),
+                        onValueChange = {
+                            shelterDelay = it.toInt().coerceIn(1, 30)
+                            shelterPrefs.edit().putInt(sgnv.anubis.app.settings.AppSettings.KEY_SHELTER_FREEZE_DELAY, shelterDelay).apply()
+                        },
+                        valueRange = 1f..30f, steps = 28
+                    )
+                }
+            }
         }
         Spacer(Modifier.height(24.dp))
         // Background monitoring

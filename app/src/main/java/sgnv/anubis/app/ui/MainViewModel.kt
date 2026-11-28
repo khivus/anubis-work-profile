@@ -385,11 +385,11 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         }
     }
 
-    fun createControlShortcut(action: String, label: String, icon: Int) {
+    fun createControlShortcut(action: String, label: String) {
         val manager = app.getSystemService(ShortcutManager::class.java) ?: return
         if (!manager.isRequestPinShortcutSupported) return
         manager.requestPinShortcut(ShortcutInfo.Builder(app, "control_" + action)
-            .setShortLabel(label).setIcon(Icon.createWithResource(app, icon))
+            .setShortLabel(label).setIcon(sgnv.anubis.app.service.LauncherControls.icon(app, action))
             .setIntent(Intent(app, sgnv.anubis.app.service.ControlShortcutActivity::class.java)
                 .setAction(action)).build(), null)
     }

@@ -37,7 +37,7 @@ class StealthWidgetProvider : AppWidgetProvider() {
             val vpnActive = isVpnActive(context)
             updateAllWidgets(
                 context,
-                if (vpnActive) context.getString(R.string.stealth_status_on) else context.getString(R.string.stealth_status_off),
+                if (vpnActive) context.getString(R.string.widget_vpn_on) else context.getString(R.string.widget_vpn_off),
                 if (vpnActive) activeColor(context) else inactiveColor(context)
             )
         }
@@ -53,7 +53,7 @@ class StealthWidgetProvider : AppWidgetProvider() {
             val vpnActive = isVpnActive(context)
             manager.updateAppWidget(widgetId, buildViews(
                 context,
-                if (vpnActive) context.getString(R.string.stealth_status_on) else context.getString(R.string.stealth_status_off),
+                if (vpnActive) context.getString(R.string.widget_vpn_on) else context.getString(R.string.widget_vpn_off),
                 if (vpnActive) activeColor(context) else inactiveColor(context)
             ))
         }

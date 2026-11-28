@@ -211,36 +211,47 @@ sgnv.anubis.app.workprofile.test/sgnv.anubis.app.ShelterLaunchIntegration.
 Freeze Work CheckVPN through Shelter before each test.
 
 
-## Launcher controls and group shortcut queue (local follow-up)
+## Automatic Shelter preparation and launcher controls
 
-Settings -> Home screen shortcuts pins normal launcher icons for VPN toggle,
-Anubis pause/resume and Freeze Shelter, then VPN. The control activity is private.
-Android's shortcut service can invoke it as the publishing app. Its pause control
-was pinned and invoked successfully from the emulator launcher.
+Settings -> Freeze Shelter apps before VPN is opt-in. Before Anubis starts VPN,
+the shared enable path sends Shelter PUBLIC_FREEZE_ALL and waits the selected
+1–30 seconds (default 3). The request uses Shelter's auto-freeze list and the
+personal instance of the verified profile owner. Shell starts the public activity
+so widget/background launches work. A failed request stops VPN startup. A paused
+Work profile is already unavailable and needs no freeze request.
 
-The Shelter control requests PUBLIC_FREEZE_ALL on the personal Shelter instance,
-then presents a Start VPN confirmation. The request freezes Shelter's auto-freeze
-list. Shelter exposes no completion acknowledgment for this operation, so fully
-automatic VPN startup after confirmed batch completion is not implemented.
-The ordinary VPN toggle retains its previous behavior. Whole-profile protection,
-when enabled, still affects every Work app.
+This applies to the Stealth widget, VPN controls and app shortcuts that start VPN.
+The configured delay is a grace period, not a verified completion acknowledgment.
+Existing whole-profile pause protection remains available separately. With only
+Shelter preparation enabled, apps excluded from Shelter's list remain available.
 
-On Shelter 1.9.1, only CheckVPN was added to the auto-freeze list. The new shortcut
-made it hidden while an unlisted Contacts app remained visible. VPN stayed off
-until confirmation. Cancel returned without starting VPN. CheckVPN was restored
-through Shelter's unfreeze-and-launch command.
+Control shortcuts have colored adaptive bitmap icons, a private NoDisplay
+activity and empty task affinity. They toggle directly and leave the launcher in
+front. Existing pinned controls refresh their icon/intent when Anubis starts.
+The old separate Shelter-confirmation control is retired, and existing copies
+act as the normal VPN toggle with the automatic setting respected.
 
-Home group headers offer Add shortcuts. The queue follows the visible group list,
-requests one pin at a time and advances on launcher confirmation. Cancelled
-requests can be retried or skipped. The emulator launcher confirmed a shortcut
-and the queue advanced from 1/3 to 2/3. Android still asks users to approve each pin.
+Widgets use a centered square visible tile and short status labels inside the
+launcher cell. The host launcher still owns the cell allocation and resize grid.
+Home group shortcut pinning keeps its existing one-at-a-time queue.
 
-Widgets now request one launcher cell, stack icon and label vertically, and limit
-the label to one ellipsized line. Final shape and cell dimensions depend on the
-launcher. Normal pinned control shortcuts use the launcher's usual app icon size.
-Existing widgets remain supported.
+Emulator verification with standard Shelter 1.9.1 and real v2rayNG passed:
+- Automatic Shelter freeze, 3-second wait, Work profile pause, then VPN connection.
+- App shortcut disconnects VPN, resumes Work, delegates unfreeze to Shelter and
+  opens the Work app.
+- A launcher VPN control with whole-profile mode off froze CheckVPN from Shelter's
+  list while an unlisted Contacts app stayed visible. VPN connected, the launcher
+  remained foreground and no Anubis confirmation appeared.
+- The pause shortcut changed its saved state while the launcher remained foreground.
+  Colored pinned icons were visually inspected.
+- The setting exposes a delay control with the default 3-second value.
 
-Debug/release builds and 12 JVM tests passed. Debug lint has no errors.
-Signed optimized APK installation and startup passed on the emulator. The complete
-new Shelter-confirmation-to-real-VPN-start flow and OEM widget sizing remain
-unverified on physical hardware.
+To run the mutating emulator integration, build assembleDebugAndroidTest with
+-PautomaticShelterIntegration and run the instrumentation component
+sgnv.anubis.app.workprofile.test/sgnv.anubis.app.AutomaticShelterIntegration.
+It expects Work CheckVPN in Shelter's auto-freeze list and configured v2rayNG.
+It removes stale test assignments from deleted emulator profiles and restores its
+live profile policy, app assignment, delay and mode settings after the test.
+
+Builds, 12 JVM tests and lint passed. Physical-device launcher widget dimensions,
+large auto-freeze lists and bank NFC behavior remain to be checked by the user.

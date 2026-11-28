@@ -181,4 +181,12 @@
     <string name="batch_shortcuts_done">Все ярлыки обработаны.</string>
     <string name="batch_shortcuts_add">Добавить ярлык</string>
     <string name="batch_shortcuts_skip">Пропустить</string>
+    <string name="shelter_freeze_setting">Заморозка Shelter перед VPN</string>
+    <string name="shelter_freeze_help">Перед запуском VPN Anubis просит Shelter заморозить список автозаморозки и ждёт указанное время. Работает с ярлыками приложений, виджетом Stealth и управлением VPN. Задержка не подтверждает завершение заморозки.</string>
+    <string name="shelter_freeze_delay">Ждать %1$d сек. перед VPN</string>
+    <string name="shelter_freeze_waiting">Заморозка приложений Shelter…</string>
+    <string name="widget_vpn_on">VPN вкл</string>
+    <string name="widget_vpn_off">VPN выкл</string>
+    <string name="widget_paused">Пауза</string>
+    <string name="widget_active">Активен</string>
 </resources>

@@ -18,6 +18,13 @@ object AppSettings {
     const val KEY_FREEZE_ON_BOOT = "freeze_on_boot"
     const val KEY_LAUNCHER_SAFE_MODE = "launcher_safe_mode"
     const val KEY_PAUSED = "paused"
+    const val KEY_SHELTER_FREEZE_BEFORE_VPN = "shelter_freeze_before_vpn"
+    const val KEY_SHELTER_FREEZE_DELAY = "shelter_freeze_delay_seconds"
+
+    fun shelterFreezeDelayMillis(context: Context): Long =
+        if (prefs(context).getBoolean(KEY_SHELTER_FREEZE_BEFORE_VPN, false))
+            prefs(context).getInt(KEY_SHELTER_FREEZE_DELAY, 3).coerceIn(1, 30) * 1000L
+        else 0L
     const val KEY_HOME_SORT_MODE = "home_sort_mode"
     private const val KEY_VPN_CLIENT_AUTOMATION_TOKEN_PREFIX = "vpn_client_automation_token_"
     private const val TAG = "AppSettings"

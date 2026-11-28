@@ -68,7 +68,7 @@ class PauseWidgetProvider : AppWidgetProvider() {
                 context.getColor(R.color.widget_icon_inactive)
             }
             val label = context.getString(
-                if (paused) R.string.paused_banner_title else R.string.pause_widget_label_active
+                if (paused) R.string.widget_paused else R.string.widget_active
             )
             return RemoteViews(context.packageName, R.layout.widget_pause).apply {
                 setImageViewResource(R.id.pause_widget_icon, iconRes)
