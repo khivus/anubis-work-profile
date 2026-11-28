@@ -49,6 +49,7 @@ import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
 
+@OptIn(androidx.compose.material3.ExperimentalMaterial3Api::class)
 @Composable
 fun SettingsScreen(
     viewModel: MainViewModel,
@@ -73,14 +74,39 @@ fun SettingsScreen(
         val activity = generateSequence(languageContext as android.content.Context?) {
             (it as? android.content.ContextWrapper)?.baseContext
         }.filterIsInstance<android.app.Activity>().firstOrNull()
-        Text(stringResource(R.string.settings_language), style = typography.titleMedium, fontWeight = FontWeight.Bold)
-        Spacer(Modifier.height(8.dp))
         val selectedLanguage = sgnv.anubis.app.i18n.AppLanguage.selected(languageContext)
-        androidx.compose.material3.TabRow(selectedTabIndex = if (selectedLanguage == "ru") 0 else 1) {
-            listOf("ru" to "Русский", "en" to "English").forEach { (tag, label) ->
-                androidx.compose.material3.Tab(selected = selectedLanguage == tag,
-                    onClick = { activity?.let { sgnv.anubis.app.i18n.AppLanguage.set(it, tag) } },
-                    text = { Text(label) })
+        var languageMenuExpanded by remember { mutableStateOf(false) }
+        androidx.compose.material3.ExposedDropdownMenuBox(
+            expanded = languageMenuExpanded,
+            onExpandedChange = { languageMenuExpanded = it },
+            modifier = Modifier.fillMaxWidth()
+        ) {
+            androidx.compose.material3.OutlinedTextField(
+                value = if (selectedLanguage == "ru") "Русский" else "English",
+                onValueChange = {},
+                readOnly = true,
+                singleLine = true,
+                label = { Text(stringResource(R.string.settings_language)) },
+                trailingIcon = {
+                    androidx.compose.material3.ExposedDropdownMenuDefaults.TrailingIcon(languageMenuExpanded)
+                },
+                modifier = Modifier.menuAnchor().fillMaxWidth()
+            )
+            ExposedDropdownMenu(
+                expanded = languageMenuExpanded,
+                onDismissRequest = { languageMenuExpanded = false }
+            ) {
+                listOf("ru" to "Русский", "en" to "English").forEach { (tag, label) ->
+                    androidx.compose.material3.DropdownMenuItem(
+                        text = { Text(label) },
+                        onClick = {
+                            languageMenuExpanded = false
+                            if (tag != selectedLanguage) {
+                                activity?.let { sgnv.anubis.app.i18n.AppLanguage.set(it, tag) }
+                            }
+                        }
+                    )
+                }
             }
         }
         Spacer(Modifier.height(24.dp))

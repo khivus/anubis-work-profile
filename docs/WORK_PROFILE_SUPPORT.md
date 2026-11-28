@@ -49,7 +49,7 @@ isolation, owner restrictions and whole-profile control. In enabled whole-profil
 mode, tapping a Work app toggles its No VPN assignment. Android user badges are
 applied where icons can be loaded.
 
-Settings -> Language switches the complete interface between English and Russian,
+Settings -> Language uses a standard labeled dropdown to switch English/Russian,
 including errors, status messages and profile labels. Both languages are bundled.
 Android 13+ uses native application locales; older versions recreate the Activity
 with a saved language. The selected language survives process restart.
@@ -183,3 +183,7 @@ Manual UI acceptance on your device:
    restart Anubis. Labels should consistently use the chosen language.
 
 Pre-Android-13 language switching and physical-device/OEM layouts remain untested.
+
+Language dropdown follow-up: debug build passed; the dropdown opened and switched
+Russian -> English -> Russian through the emulator UI. No profile or VPN policy
+behavior changed. Performance with 30 Work apps has not been measured.
