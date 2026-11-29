@@ -6,7 +6,7 @@ data class UpdateInfo(
     val latestVersion: String,
     val currentVersion: String,
     val releaseUrl: String,
-    val apkUrl: String?,
+    val asset: UpdateAsset?,
     val releaseNotes: String,
 ) {
     val isUpdateAvailable: Boolean get() =
@@ -21,7 +21,7 @@ data class UpdateInfo(
          *  - "0.1.5"          > "0.1.4.1"          (numeric)
          *  - "0.1.5"          > "0.1.5-beta.2"     (release beats pre-release)
          *  - "0.1.5-beta.2"   > "0.1.4.1"          (numeric — pre-release of next minor)
-         *  - "0.1.5-beta.3"   > "0.1.5-beta.2"     (lexicographic on suffix)
+         *  - "0.1.5-beta.10"  > "0.1.5-beta.2"     (numeric prerelease identifiers)
          *
          * The release-beats-pre-release rule is critical for the upgrade path from
          * 0.1.5-beta.X to 0.1.5 stable; the previous implementation stripped suffixes
@@ -52,8 +52,27 @@ data class UpdateInfo(
                 aPre == null && bPre == null -> 0
                 aPre == null -> 1
                 bPre == null -> -1
-                else -> aPre.compareTo(bPre)
+                else -> comparePrereleases(aPre, bPre)
             }
+        }
+
+        private fun comparePrereleases(a: String, b: String): Int {
+            val first = a.split('.')
+            val second = b.split('.')
+            for ((left, right) in first.zip(second)) {
+                val leftNumber = left.toLongOrNull()
+                val rightNumber = right.toLongOrNull()
+                val comparison = when {
+                    leftNumber != null && rightNumber != null -> leftNumber.compareTo(rightNumber)
+                    leftNumber != null -> -1
+                    rightNumber != null -> 1
+                    else -> left.compareTo(right)
+                }
+                if (comparison != 0) return comparison
+            }
+            return first.size.compareTo(second.size)
         }
     }
 }
+
+data class UpdateAsset(val id: Long, val name: String, val url: String, val size: Long, val sha256: String?)

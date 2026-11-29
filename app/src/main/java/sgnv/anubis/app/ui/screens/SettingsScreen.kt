@@ -55,6 +55,7 @@ fun SettingsScreen(
     viewModel: MainViewModel,
     onOpenRecovery: () -> Unit = {},
     onOpenJournal: () -> Unit = {},
+    onOpenUpdates: () -> Unit,
     modifier: Modifier = Modifier
 ) {
     val shizukuStatus by viewModel.shizukuStatus.collectAsState()
@@ -512,74 +513,11 @@ fun SettingsScreen(
                 )
                 Spacer(Modifier.height(12.dp))
 
-                val updateCheckEnabled by viewModel.updateCheckEnabled.collectAsState()
-                val updateIncludePrereleases by viewModel.updateIncludePrereleases.collectAsState()
-                val updateCheckInProgress by viewModel.updateCheckInProgress.collectAsState()
-                val updateInfo by viewModel.updateInfo.collectAsState()
-
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Column(modifier = Modifier.weight(1f)) {
-                        Text(AppText.get(R.string.text_check_for_updates), style = typography.bodyMedium)
-                        Text(
-                            AppText.get(R.string.text_check_automatically_at_startup),
-                            style = typography.bodySmall,
-                            color = colorScheme.onSurfaceVariant
-                        )
-                    }
-                    androidx.compose.material3.Switch(
-                        checked = updateCheckEnabled,
-                        onCheckedChange = { viewModel.setUpdateCheckEnabled(it) }
-                    )
-                }
-
-                // Nightly always follows the nightly channel; the beta switch does not apply.
-                if (updateCheckEnabled && !sgnv.anubis.app.BuildConfig.IS_NIGHTLY) {
-                    Spacer(Modifier.height(8.dp))
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Column(modifier = Modifier.weight(1f)) {
-                            Text(AppText.get(R.string.text_include_beta_versions), style = typography.bodyMedium)
-                            Text(
-                                AppText.get(R.string.text_notify_about_prerelease_builds),
-                                style = typography.bodySmall,
-                                color = colorScheme.onSurfaceVariant
-                            )
-                        }
-                        androidx.compose.material3.Switch(
-                            checked = updateIncludePrereleases,
-                            onCheckedChange = { viewModel.setUpdateIncludePrereleases(it) }
-                        )
-                    }
-                }
-
-                Spacer(Modifier.height(8.dp))
-
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    TextButton(
-                        onClick = { viewModel.checkForUpdatesNow() },
-                        enabled = !updateCheckInProgress
-                    ) {
-                        Text(
-                            if (updateCheckInProgress) AppText.get(R.string.text_checking_2) else AppText.get(R.string.text_check_now),
-                            style = typography.labelMedium
-                        )
-                    }
-                    updateInfo?.let { info ->
-                        if (!info.isUpdateAvailable) {
-                            Text(
-                                AppText.get(R.string.text_you_have_the_latest_version),
-                                style = typography.bodySmall,
-                                color = colorScheme.onSurfaceVariant
-                            )
-                        }
-                    }
+                val updateState by viewModel.updater.state.collectAsState()
+                TextButton(onClick = onOpenUpdates) {
+                    Text(AppText.get(
+                        if (updateState.showBadge) R.string.update_badge else R.string.update_title
+                    ))
                 }
 
                 val context = LocalContext.current

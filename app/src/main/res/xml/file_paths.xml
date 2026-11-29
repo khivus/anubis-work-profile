@@ -2,4 +2,5 @@
 <paths>
     <!-- cacheDir/journal-share/ — snapshots written by LogScreen for ACTION_SEND. -->
     <cache-path name="journal-share" path="journal-share/" />
+    <cache-path name="updates" path="updates/" />
 </paths>

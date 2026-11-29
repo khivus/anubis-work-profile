@@ -24,8 +24,7 @@ import sgnv.anubis.app.settings.AppSettings
 import sgnv.anubis.app.settings.HomeSortMode
 import sgnv.anubis.app.shizuku.ShizukuStatus
 import sgnv.anubis.app.shizuku.shizukuUnavailableMessageRes
-import sgnv.anubis.app.update.UpdateChecker
-import sgnv.anubis.app.update.UpdateInfo
+import sgnv.anubis.app.update.UpdateController
 import sgnv.anubis.app.vpn.SelectedVpnClient
 import sgnv.anubis.app.vpn.VpnClientType
 import android.content.pm.ApplicationInfo
@@ -136,14 +135,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     private val _manualUnfreezeWarning = MutableStateFlow<String?>(null)
     val manualUnfreezeWarning: StateFlow<String?> = _manualUnfreezeWarning
 
-    private val _updateInfo = MutableStateFlow<UpdateInfo?>(null)
-    val updateInfo: StateFlow<UpdateInfo?> = _updateInfo
-
-    private val _updateCheckEnabled = MutableStateFlow(true)
-    val updateCheckEnabled: StateFlow<Boolean> = _updateCheckEnabled
-
-    private val _updateIncludePrereleases = MutableStateFlow(false)
-    val updateIncludePrereleases: StateFlow<Boolean> = _updateIncludePrereleases
+    val updater = UpdateController(application, viewModelScope)
 
     private val _journalEnabled = MutableStateFlow(AppLogger.isEnabled())
     val journalEnabled: StateFlow<Boolean> = _journalEnabled
@@ -152,9 +144,6 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         _journalEnabled.value = enabled
         AppLogger.setEnabled(getApplication(), enabled)
     }
-
-    private val _updateCheckInProgress = MutableStateFlow(false)
-    val updateCheckInProgress: StateFlow<Boolean> = _updateCheckInProgress
 
     private val _resetCompleted = MutableSharedFlow<Int>()
     val resetCompleted: SharedFlow<Int> = _resetCompleted
@@ -175,8 +164,6 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         loadBackgroundMonitoring()
         loadLauncherSafeMode()
         checkDangerousApps()
-        loadUpdateCheckPref()
-        autoCheckForUpdates()
     }
 
     /** Watch VPN state changes — auto-freeze, sync state, refresh network */
@@ -754,50 +741,6 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     private fun loadSelectedClient() {
         _selectedVpnClient.value = AppSettings.loadSelectedVpnClient(getApplication())
     }
-    private fun loadUpdateCheckPref() {
-        _updateCheckEnabled.value = UpdateChecker.isEnabled(getApplication())
-        _updateIncludePrereleases.value = UpdateChecker.isIncludePrereleases(getApplication())
-    }
-
-    fun setUpdateCheckEnabled(enabled: Boolean) {
-        _updateCheckEnabled.value = enabled
-        UpdateChecker.setEnabled(getApplication(), enabled)
-    }
-
-    fun setUpdateIncludePrereleases(enabled: Boolean) {
-        _updateIncludePrereleases.value = enabled
-        UpdateChecker.setIncludePrereleases(getApplication(), enabled)
-    }
-
-    private fun autoCheckForUpdates() {
-        if (!UpdateChecker.isEnabled(getApplication())) return
-        viewModelScope.launch {
-            delay(5000)
-            val info = UpdateChecker.check(getApplication(), force = false) ?: return@launch
-            if (UpdateChecker.shouldNotify(getApplication(), info)) {
-                _updateInfo.value = info
-            }
-        }
-    }
-
-    fun checkForUpdatesNow() {
-        viewModelScope.launch {
-            _updateCheckInProgress.value = true
-            val info = UpdateChecker.check(getApplication(), force = true)
-            _updateCheckInProgress.value = false
-            _updateInfo.value = info
-        }
-    }
-
-    fun dismissUpdateDialog() { _updateInfo.value = null }
-
-    fun skipCurrentUpdate() {
-        _updateInfo.value?.let {
-            UpdateChecker.skipVersion(getApplication(), it.latestVersion)
-        }
-        _updateInfo.value = null
-    }
-
     override fun onCleared() {
         // VpnClientManager is a process-wide singleton in AnubisApp — don't stop it here.
         super.onCleared()

@@ -7,169 +7,135 @@ import kotlinx.coroutines.withContext
 import org.json.JSONArray
 import org.json.JSONObject
 import sgnv.anubis.app.BuildConfig
-import java.net.HttpURLConnection
-import java.net.URL
+import java.net.URI
 
-/**
- * Проверяет наличие новой версии через GitHub Releases API.
- *
- * Stable-only: https://api.github.com/repos/<owner>/<repo>/releases/latest
- * Включая бета: https://api.github.com/repos/<owner>/<repo>/releases?per_page=5 (берём первый)
- * Nightly-сборка: https://api.github.com/repos/<owner>/<repo>/releases/tags/nightly,
- * обновление есть, если коммит в имени APK (anubis-nightly-<sha>.apk) отличается от своего.
- * Лимит без токена: 60 req/hour/IP. Для нашего масштаба достаточно.
- *
- * Релиз nightly живёт в том же репозитории, его тег стоит на первом коммите, поэтому в
- * списке /releases он внизу. Сборки до 0.1.6-beta.1 берут первый элемент списка вслепую
- * и полагаются на этот порядок; новые явно пропускают тег nightly.
- */
 object UpdateChecker {
-
-    private const val API_LATEST_URL = "https://api.github.com/repos/khivus/anubis/releases/latest"
-    private const val API_LIST_URL = "https://api.github.com/repos/khivus/anubis/releases?per_page=5"
-    private const val API_NIGHTLY_URL = "https://api.github.com/repos/khivus/anubis/releases/tags/nightly"
-    private const val NIGHTLY_TAG = "nightly"
-    private val NIGHTLY_APK_REGEX = Regex("""anubis-nightly-([0-9a-f]+)\.apk""", RegexOption.IGNORE_CASE)
+    private const val API = "https://api.github.com/repos/khivus/anubis/releases"
+    private const val RELEASE_PATH = "/khivus/anubis/releases/"
     private const val PREFS = "settings"
     private const val KEY_ENABLED = "update_check_enabled"
     private const val KEY_INCLUDE_PRERELEASES = "update_include_prereleases"
     private const val KEY_LAST_CHECK_MS = "update_last_check_ms"
     private const val KEY_SKIPPED_VERSION = "update_skipped_version"
+    private const val MIN_INTERVAL_MS = 60 * 60 * 1000L
+    private const val MAX_APK_BYTES = 100 * 1024 * 1024L
+    private val nightlyName = Regex("""anubis-nightly-([0-9a-f]+)\.apk""", RegexOption.IGNORE_CASE)
+    private val versionTag = Regex("""v?(\d+(?:\.\d+)+(?:-[a-zA-Z0-9.-]+)?)""")
+    private val sha256 = Regex("[0-9a-fA-F]{64}")
 
-    private const val MIN_INTERVAL_MS = 60 * 60 * 1000L  // 1 час
+    private fun prefs(context: Context) = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
 
-    fun isEnabled(context: Context): Boolean =
-        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getBoolean(KEY_ENABLED, true)
+    fun isEnabled(context: Context) = prefs(context).getBoolean(KEY_ENABLED, true)
 
-    fun setEnabled(context: Context, enabled: Boolean) {
-        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
-            .edit {putBoolean(KEY_ENABLED, enabled)}
+    fun setEnabled(context: Context, enabled: Boolean) =
+        prefs(context).edit { putBoolean(KEY_ENABLED, enabled) }
+
+    fun isIncludePrereleases(context: Context) =
+        prefs(context).getBoolean(KEY_INCLUDE_PRERELEASES, BuildConfig.VERSION_NAME.contains('-'))
+
+    fun setIncludePrereleases(context: Context, enabled: Boolean) =
+        prefs(context).edit { putBoolean(KEY_INCLUDE_PRERELEASES, enabled) }
+
+    fun skipVersion(context: Context, version: String) =
+        prefs(context).edit { putString(KEY_SKIPPED_VERSION, version) }
+
+    fun isDue(context: Context): Boolean {
+        val elapsed = System.currentTimeMillis() - prefs(context).getLong(KEY_LAST_CHECK_MS, 0)
+        return elapsed !in 0 until MIN_INTERVAL_MS
     }
 
-    /**
-     * Default depends on the running build: pre-release installs default to "include
-     * pre-releases = true" so beta-1 users automatically see beta-2 etc. Stable installs
-     * default to false. Once the user toggles the switch in Settings, that explicit
-     * choice is persisted and overrides this default.
-     */
-    fun isIncludePrereleases(context: Context): Boolean {
-        val default = BuildConfig.VERSION_NAME.contains('-')
-        return context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
-            .getBoolean(KEY_INCLUDE_PRERELEASES, default)
-    }
-
-    fun setIncludePrereleases(context: Context, enabled: Boolean) {
-        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
-            .edit { putBoolean(KEY_INCLUDE_PRERELEASES, enabled) }
-    }
-
-    fun skipVersion(context: Context, version: String) {
-        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
-            .edit { putString(KEY_SKIPPED_VERSION, version)}
-    }
-
-    private fun skippedVersion(context: Context): String? =
-        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
-            .getString(KEY_SKIPPED_VERSION, null)
-
-    /**
-     * Проверить обновления.
-     * @param force если true — игнорирует кэш (для ручной проверки из настроек).
-     * @return UpdateInfo при успехе, null при ошибке или если кэш свежий и force=false.
-     */
-    suspend fun check(context: Context, force: Boolean = false): UpdateInfo? = withContext(Dispatchers.IO) {
-        val prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
-        val now = System.currentTimeMillis()
-        val lastCheck = prefs.getLong(KEY_LAST_CHECK_MS, 0L)
-
-        if (!force && now - lastCheck < MIN_INTERVAL_MS) {
-            return@withContext null
-        }
-
-        val includePrereleases = isIncludePrereleases(context)
-        val apiUrl = when {
-            BuildConfig.IS_NIGHTLY -> API_NIGHTLY_URL
-            includePrereleases -> API_LIST_URL
-            else -> API_LATEST_URL
-        }
-
-        try {
-            val conn = (URL(apiUrl).openConnection() as HttpURLConnection).apply {
-                requestMethod = "GET"
-                setRequestProperty("Accept", "application/vnd.github+json")
-                setRequestProperty("User-Agent", "Anubis/${BuildConfig.VERSION_NAME}")
-                connectTimeout = 5000
-                readTimeout = 5000
+    suspend fun check(context: Context): UpdateInfo? = withContext(Dispatchers.IO) {
+        val includePreviews = isIncludePrereleases(context)
+        val result = if (BuildConfig.IS_NIGHTLY) {
+            fetch("$API/tags/nightly") { body ->
+                body?.let { parseRelease(JSONObject(it), includePreviews = true) }
             }
-            val code = conn.responseCode
-            if (code !in 200..299) return@withContext null
-
-            val body = conn.inputStream.bufferedReader().use { it.readText() }
-            // /releases/latest and /releases/tags/nightly return a single object; /releases
-            // returns an array sorted by created_at desc — the first non-nightly element is
-            // the most recent regardless of prerelease.
-            val release = if (includePrereleases && !BuildConfig.IS_NIGHTLY) {
-                val releases = JSONArray(body)
-                (0 until releases.length())
-                    .map { releases.getJSONObject(it) }
-                    .firstOrNull { it.optString("tag_name") != NIGHTLY_TAG }
-            } else {
-                JSONObject(body)
-            } ?: return@withContext null
-
-            val tagName = release.optString("tag_name").trimStart('v')
-            val htmlUrl = release.optString("html_url")
-            val notes = release.optString("body").take(2000)
-            val apkUrl = release.optJSONArray("assets")?.let { assets ->
-                var found: String? = null
-                for (i in 0 until assets.length()) {
-                    val a = assets.getJSONObject(i)
-                    val name = a.optString("name")
-                    if (name.endsWith(".apk", ignoreCase = true) &&
-                        (name.contains("debug", ignoreCase = true) == BuildConfig.DEBUG)
-                    ) {
-                        found = a.optString("browser_download_url")
-                        break
-                    }
+        } else {
+            fetch("$API?per_page=100") { body ->
+                val list = JSONArray(body ?: "[]")
+                val candidates = (0 until list.length()).mapNotNull {
+                    parseRelease(list.getJSONObject(it), includePreviews)
                 }
-                found
+                val newest = Comparator<UpdateInfo> { a, b ->
+                    UpdateInfo.compareVersions(a.latestVersion, b.latestVersion)
+                }
+                candidates.filter { it.asset != null && it.isUpdateAvailable }.maxWithOrNull(newest)
+                    ?: candidates.maxWithOrNull(newest)
             }
-
-            prefs.edit { putLong(KEY_LAST_CHECK_MS, now) }
-
-            if (BuildConfig.IS_NIGHTLY) {
-                // The nightly release always carries the latest main, so any other
-                // commit than ours is newer (see UpdateInfo.isUpdateAvailable).
-                val sha = apkUrl?.let { NIGHTLY_APK_REGEX.find(it) }?.groupValues?.get(1)
-                    ?: return@withContext null
-                return@withContext UpdateInfo(
-                    latestVersion = "nightly $sha",
-                    currentVersion = "nightly ${BuildConfig.NIGHTLY_SHA}",
-                    releaseUrl = htmlUrl,
-                    apkUrl = apkUrl,
-                    releaseNotes = notes,
-                )
-            }
-
-            UpdateInfo(
-                latestVersion = tagName,
-                currentVersion = BuildConfig.VERSION_NAME,
-                releaseUrl = htmlUrl,
-                apkUrl = apkUrl,
-                releaseNotes = notes,
-            )
-        } catch (e: Exception) {
-            null
         }
+        prefs(context).edit { putLong(KEY_LAST_CHECK_MS, System.currentTimeMillis()) }
+        result
     }
 
-    /**
-     * True, если обновление доступно и пользователь не попросил его пропустить.
-     */
+    private fun <T> fetch(url: String, parse: (String?) -> T): T =
+        githubRequest(url, "application/vnd.github+json") { connection ->
+            when (val status = connection.responseCode) {
+                200 -> connection.inputStream.bufferedReader(Charsets.UTF_8).use { parse(it.readText()) }
+                404 -> parse(null)
+                else -> error("GitHub returned HTTP $status")
+            }
+        }
+
+    private fun parseRelease(json: JSONObject, includePreviews: Boolean): UpdateInfo? {
+        val tag = json.optString("tag_name")
+        if (json.optBoolean("draft") || (tag == "nightly") != BuildConfig.IS_NIGHTLY) return null
+        val version = if (BuildConfig.IS_NIGHTLY) null
+        else versionTag.matchEntire(tag)?.groupValues?.get(1) ?: return null
+        if (!includePreviews && (json.optBoolean("prerelease") || version?.contains('-') == true)) return null
+
+        val releaseUrl = json.optString("html_url").takeIf(::isReleaseUrl) ?: return null
+        val assets = json.optJSONArray("assets") ?: JSONArray()
+        val asset = (0 until assets.length()).mapNotNull { index ->
+            val entry = assets.getJSONObject(index)
+            val name = entry.optString("name")
+            val nameMatches = when {
+                BuildConfig.IS_NIGHTLY -> nightlyName.matches(name)
+                else -> matchesUpdateApk(name, requireNotNull(version), BuildConfig.DEBUG)
+            }
+            if (nameMatches) parseAsset(entry, name) else null
+        }.maxByOrNull { it.id }
+        val latest = version ?: asset?.name?.let {
+            nightlyName.matchEntire(it)?.groupValues?.get(1)?.let { commit -> "nightly ${commit.lowercase()}" }
+        } ?: return null
+
+        return UpdateInfo(
+            latestVersion = latest,
+            currentVersion = if (BuildConfig.IS_NIGHTLY) "nightly ${BuildConfig.NIGHTLY_SHA}" else BuildConfig.VERSION_NAME,
+            releaseUrl = releaseUrl,
+            asset = asset,
+            releaseNotes = json.optString("body").takeUnless { json.isNull("body") }.orEmpty(),
+        )
+    }
+
+    private fun parseAsset(entry: JSONObject, name: String): UpdateAsset? {
+        val url = entry.optString("browser_download_url")
+        val digest = entry.optString("digest").takeUnless { entry.isNull("digest") || it.isBlank() }
+        val hash = digest?.takeIf { it.startsWith("sha256:") }?.removePrefix("sha256:")
+        val id = entry.optLong("id")
+        val size = entry.optLong("size")
+        if (id <= 0 || size !in 1..MAX_APK_BYTES || entry.optString("state") != "uploaded" ||
+            !isReleaseUrl(url) || (digest != null && (hash == null || !sha256.matches(hash)))
+        ) return null
+        return UpdateAsset(id, name, url, size, hash)
+    }
+
+    private fun isReleaseUrl(url: String): Boolean {
+        val uri = runCatching { URI(url) }.getOrNull() ?: return false
+        return uri.scheme == "https" && uri.host.equals("github.com", ignoreCase = true) &&
+            uri.rawUserInfo == null && uri.port == -1 &&
+            uri.path?.startsWith(RELEASE_PATH, ignoreCase = true) == true
+    }
+
     fun shouldNotify(context: Context, info: UpdateInfo): Boolean {
         if (!info.isUpdateAvailable) return false
-        val skipped = skippedVersion(context) ?: return true
+        val skipped = prefs(context).getString(KEY_SKIPPED_VERSION, null) ?: return true
         if (BuildConfig.IS_NIGHTLY) return info.latestVersion != skipped
         return UpdateInfo.compareVersions(info.latestVersion, skipped) > 0
     }
+}
+
+internal fun matchesUpdateApk(name: String, version: String, debug: Boolean): Boolean {
+    val variant = if (debug) "debug" else "release"
+    return name.equals("anubis-$version-$variant.apk", ignoreCase = true) ||
+        name.equals("anubis-work-profile-$version-$variant.apk", ignoreCase = true)
 }

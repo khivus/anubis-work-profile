@@ -18,6 +18,8 @@ import androidx.compose.material.icons.filled.List
 import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material3.Icon
+import androidx.compose.material3.Badge
+import androidx.compose.material3.BadgedBox
 import androidx.compose.material3.NavigationBar
 import androidx.compose.material3.NavigationBarItem
 import androidx.compose.material3.Scaffold
@@ -40,7 +42,7 @@ import sgnv.anubis.app.ui.screens.RecoveryScreen
 import sgnv.anubis.app.ui.screens.SettingsScreen
 import sgnv.anubis.app.ui.screens.VpnClientScreen
 import sgnv.anubis.app.ui.theme.AnubisTheme
-import sgnv.anubis.app.update.UpdateDialog
+import sgnv.anubis.app.update.UpdatesScreen
 
 class MainActivity : ComponentActivity() {
 
@@ -73,6 +75,8 @@ class MainActivity : ComponentActivity() {
                 var selectedTab by rememberSaveable { mutableIntStateOf(0) }
                 var showRecovery by rememberSaveable { mutableStateOf(false) }
                 var showJournal by rememberSaveable { mutableStateOf(false) }
+                var showUpdates by rememberSaveable { mutableStateOf(false) }
+                val updateState by viewModel.updater.state.collectAsState()
                 val dismissRecovery: () -> Unit = { showRecovery = false }
                 val dismissJournal: () -> Unit = { showJournal = false }
                 val selectTab: (Int) -> Unit = { tab ->
@@ -87,8 +91,9 @@ class MainActivity : ComponentActivity() {
                     }
                 }
 
-                BackHandler(enabled = showRecovery || showJournal) {
+                BackHandler(enabled = showRecovery || showJournal || showUpdates) {
                     when {
+                        showUpdates -> showUpdates = false
                         showJournal -> dismissJournal()
                         showRecovery -> dismissRecovery()
                     }
@@ -96,7 +101,7 @@ class MainActivity : ComponentActivity() {
 
                 Scaffold(
                     bottomBar = {
-                        NavigationBar {
+                        if (!showUpdates) NavigationBar {
                             NavigationBarItem(
                                 selected = selectedTab == 0,
                                 onClick = { selectTab(0) },
@@ -118,13 +123,28 @@ class MainActivity : ComponentActivity() {
                             NavigationBarItem(
                                 selected = selectedTab == 3,
                                 onClick = { selectTab(3) },
-                                icon = { Icon(Icons.Default.Settings, contentDescription = null) },
+                                icon = {
+                                    BadgedBox(badge = { if (updateState.showBadge) Badge() }) {
+                                        Icon(
+                                            Icons.Default.Settings,
+                                            contentDescription = if (updateState.showBadge) {
+                                                AppText.get(R.string.update_badge)
+                                            } else null,
+                                        )
+                                    }
+                                },
                                 label = { Text(AppText.get(R.string.text_settings)) }
                             )
                         }
                     }
                 ) { padding ->
-                    if (showRecovery) {
+                    if (showUpdates) {
+                        UpdatesScreen(
+                            updater = viewModel.updater,
+                            onBack = { showUpdates = false },
+                            modifier = Modifier.padding(padding),
+                        )
+                    } else if (showRecovery) {
                         RecoveryScreen(
                             viewModel = viewModel,
                             onBack = dismissRecovery,
@@ -150,20 +170,11 @@ class MainActivity : ComponentActivity() {
                             viewModel = viewModel,
                             onOpenRecovery = { showRecovery = true },
                             onOpenJournal = { showJournal = true },
+                            onOpenUpdates = { showUpdates = true },
                             modifier = Modifier.padding(padding)
                         )
                     }
 
-                    val updateInfo by viewModel.updateInfo.collectAsState()
-                    updateInfo?.let { info ->
-                        if (info.isUpdateAvailable) {
-                            UpdateDialog(
-                                info = info,
-                                onDismiss = { viewModel.dismissUpdateDialog() },
-                                onSkip = { viewModel.skipCurrentUpdate() },
-                            )
-                        }
-                    }
                 }
             }
         }

@@ -11,6 +11,8 @@ An unofficial fork of [Anubis](https://github.com/sogonov/anubis), based on upst
 
 Both APKs from [Releases](https://github.com/khivus/anubis/releases) install alongside the original. **Anubis Work Profile** is the optimized build for everyday use. **Anubis Work Profile (Debug)** is the diagnostic build. They have separate app settings and each needs its own Shizuku authorization.
 
+Open **Settings → App updates** to check GitHub, read the release notes, and download an update. Anubis verifies the APK before opening the Android installer. If Android asks you to allow installation from Anubis, grant permission and return to **Install update**. Release, debug, and nightly installations each require an APK signed with the same key as the installed build.
+
 ## Upstream Anubis
 
 Android app manager with VPN integration. Manages groups of apps by freezing/unfreezing them based on VPN connection state.

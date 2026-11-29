@@ -160,4 +160,25 @@
     <string name="text_open_release">"Open release"</string>
     <string name="text_skip">"Skip"</string>
     <string name="text_set_the_tunguska_automation_token_in_vpn_client_settings">"Set the Tunguska automation token in VPN client settings."</string>
+    <string name="update_title">App updates</string>
+    <string name="update_badge">Update available</string>
+    <string name="update_back">Back</string>
+    <string name="update_download">Download update</string>
+    <string name="update_install">Install update</string>
+    <string name="update_cancel">Cancel download</string>
+    <string name="update_skip">Skip this version</string>
+    <string name="update_downloading">Downloading update… %1$d%%</string>
+    <string name="update_verifying">Verifying APK…</string>
+    <string name="update_ready">Verified update is ready to install.</string>
+    <string name="update_no_release">No release is available for this channel.</string>
+    <string name="update_no_apk">This release has no compatible APK for in-app download.</string>
+    <string name="update_allow_source">Allow Anubis to install apps in Android settings, then return and tap Install update again.</string>
+    <string name="update_check_failed">Could not check GitHub for updates. Try again.</string>
+    <string name="update_download_failed">Could not download the update. Try again.</string>
+    <string name="update_install_failed">Could not open the Android installer.</string>
+    <string name="update_apk_missing">The saved APK is missing. Download the update again.</string>
+    <string name="update_apk_invalid">The APK failed verification. Download the update again.</string>
+    <string name="update_apk_incompatible">The APK cannot update this installation. Check the package, signing key, and version on GitHub.</string>
+    <string name="update_open_failed">Could not open the link.</string>
+    <string name="update_notes_truncated">Open the GitHub release to read the full notes.</string>
 </resources>

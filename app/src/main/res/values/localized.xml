@@ -160,4 +160,25 @@
     <string name="text_open_release">"Открыть релиз"</string>
     <string name="text_skip">"Пропустить"</string>
     <string name="text_set_the_tunguska_automation_token_in_vpn_client_settings">"Не задан токен автоматизации Tunguska. Укажите его в настройках VPN клиента."</string>
+    <string name="update_title">Обновления приложения</string>
+    <string name="update_badge">Доступно обновление</string>
+    <string name="update_back">Назад</string>
+    <string name="update_download">Скачать обновление</string>
+    <string name="update_install">Установить обновление</string>
+    <string name="update_cancel">Отменить загрузку</string>
+    <string name="update_skip">Пропустить эту версию</string>
+    <string name="update_downloading">Загрузка обновления… %1$d%%</string>
+    <string name="update_verifying">Проверка APK…</string>
+    <string name="update_ready">Обновление проверено и готово к установке.</string>
+    <string name="update_no_release">Для этого канала нет опубликованных версий.</string>
+    <string name="update_no_apk">Для этой версии нет подходящего APK для загрузки из приложения.</string>
+    <string name="update_allow_source">Разрешите Anubis установку приложений в настройках Android, затем вернитесь и снова нажмите «Установить обновление».</string>
+    <string name="update_check_failed">Не удалось проверить обновления на GitHub. Попробуйте ещё раз.</string>
+    <string name="update_download_failed">Не удалось скачать обновление. Попробуйте ещё раз.</string>
+    <string name="update_install_failed">Не удалось открыть установщик Android.</string>
+    <string name="update_apk_missing">Сохранённый APK не найден. Скачайте обновление снова.</string>
+    <string name="update_apk_invalid">APK не прошёл проверку. Скачайте обновление снова.</string>
+    <string name="update_apk_incompatible">Этот APK не подходит для обновления. Проверьте пакет, ключ подписи и версию на GitHub.</string>
+    <string name="update_open_failed">Не удалось открыть ссылку.</string>
+    <string name="update_notes_truncated">Полное описание изменений доступно на GitHub.</string>
 </resources>
