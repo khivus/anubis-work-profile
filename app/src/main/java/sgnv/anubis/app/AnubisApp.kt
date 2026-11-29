@@ -19,6 +19,12 @@ import sgnv.anubis.app.vpn.VpnClientManager
 
 class AnubisApp : Application() {
 
+    // Use the installed manifest so version checks agree with Android's installer.
+    @Suppress("DEPRECATION")
+    val versionName: String by lazy {
+        checkNotNull(packageManager.getPackageInfo(packageName, 0).versionName)
+    }
+
     val database: AppDatabase by lazy { AppDatabase.getInstance(this) }
     lateinit var shizukuManager: ShizukuManager
         private set

@@ -10,7 +10,6 @@ import android.net.Uri
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import sgnv.anubis.app.AnubisApp
-import sgnv.anubis.app.BuildConfig
 import sgnv.anubis.app.data.backup.BackupRepository
 import sgnv.anubis.app.data.backup.ImportMode
 import sgnv.anubis.app.data.model.AppGroup
@@ -135,7 +134,8 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     private val _manualUnfreezeWarning = MutableStateFlow<String?>(null)
     val manualUnfreezeWarning: StateFlow<String?> = _manualUnfreezeWarning
 
-    val updater = UpdateController(application, viewModelScope)
+    val versionName get() = app.versionName
+    val updater = UpdateController(app, viewModelScope)
 
     private val _journalEnabled = MutableStateFlow(AppLogger.isEnabled())
     val journalEnabled: StateFlow<Boolean> = _journalEnabled
@@ -757,7 +757,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         viewModelScope.launch {
             val app = getApplication<Application>()
             try {
-                val json = backupRepository.export(BuildConfig.VERSION_NAME)
+                val json = backupRepository.export(versionName)
                 withContext(Dispatchers.IO) {
                     val out = app.contentResolver.openOutputStream(uri)
                         ?: throw IllegalStateException(AppText.get(R.string.text_could_not_open_the_file_for_writing))

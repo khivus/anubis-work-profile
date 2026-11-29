@@ -57,7 +57,6 @@ fun UpdatesScreen(updater: UpdateController, onBack: () -> Unit, modifier: Modif
     val busy = state.operation != null
     val open: (String) -> Unit = { updater.openRelease(context, it) }
     val versionPrefix = if (BuildConfig.IS_NIGHTLY) "" else "v"
-    val current = if (BuildConfig.IS_NIGHTLY) "nightly ${BuildConfig.NIGHTLY_SHA}" else BuildConfig.VERSION_NAME
 
     Column(modifier.fillMaxSize()) {
         TopAppBar(
@@ -73,7 +72,7 @@ fun UpdatesScreen(updater: UpdateController, onBack: () -> Unit, modifier: Modif
             verticalArrangement = Arrangement.spacedBy(8.dp),
         ) {
             item {
-                Text(AppText.get(R.string.text_current_version, versionPrefix, current))
+                Text(AppText.get(R.string.text_current_version, versionPrefix, updater.currentVersion))
             }
             item {
                 UpdatePreference(

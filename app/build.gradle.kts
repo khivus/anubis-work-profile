@@ -24,10 +24,9 @@ android {
         testInstrumentationRunner = if (providers.gradleProperty("automaticShelterIntegration").isPresent) "sgnv.anubis.app.AutomaticShelterIntegration" else if (providers.gradleProperty("shelterIntegration").isPresent) "sgnv.anubis.app.ShelterLaunchIntegration" else "sgnv.anubis.app.ProfileIntegration"
         minSdk = 29
         targetSdk = 34
-        versionCode = 14
-        versionName = "0.1.7"
+        versionCode = 15
+        versionName = "0.1.8"
         buildConfigField("boolean", "IS_NIGHTLY", "false")
-        buildConfigField("String", "NIGHTLY_SHA", "\"\"")
     }
 
     signingConfigs {
@@ -76,7 +75,6 @@ android {
             // Local builds without the CI key fall back to the debug key.
             signingConfig = signingConfigs.findByName("nightly") ?: signingConfigs.getByName("debug")
             buildConfigField("boolean", "IS_NIGHTLY", "true")
-            buildConfigField("String", "NIGHTLY_SHA", "\"$nightlySha\"")
         }
     }
 

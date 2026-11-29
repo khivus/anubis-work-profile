@@ -504,7 +504,7 @@ fun SettingsScreen(
         Spacer(Modifier.height(8.dp))
         Card(modifier = Modifier.fillMaxWidth()) {
             Column(modifier = Modifier.padding(16.dp)) {
-                Text("Anubis v${sgnv.anubis.app.BuildConfig.VERSION_NAME}",
+                Text("Anubis v${viewModel.versionName}",
                     style = typography.bodyLarge, fontWeight = FontWeight.Bold)
                 Text(
                     AppText.get(R.string.text_manages_application_groups_and_vpn_connections_to_control_when_ap),

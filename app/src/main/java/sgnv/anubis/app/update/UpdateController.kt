@@ -15,6 +15,8 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import sgnv.anubis.app.AnubisApp
+import sgnv.anubis.app.BuildConfig
 import sgnv.anubis.app.R
 
 enum class UpdateOperation { CHECKING, DOWNLOADING, VERIFYING }
@@ -30,10 +32,15 @@ data class UpdateState(
     val message: Int? = null,
 )
 
-class UpdateController(private val context: Context, private val scope: CoroutineScope) {
+class UpdateController(private val context: AnubisApp, private val scope: CoroutineScope) {
+    val currentVersion = if (BuildConfig.IS_NIGHTLY) {
+        "nightly ${context.versionName.substringAfter("-nightly.")}"
+    } else {
+        context.versionName
+    }
     private val apk = UpdateApk(context)
     private val mutableState = MutableStateFlow(
-        UpdateState(UpdateChecker.isEnabled(context), UpdateChecker.isIncludePrereleases(context))
+        UpdateState(UpdateChecker.isEnabled(context), UpdateChecker.isIncludePrereleases(context, context.versionName))
     )
     val state = mutableState.asStateFlow()
     private var job: Job? = null
@@ -62,7 +69,7 @@ class UpdateController(private val context: Context, private val scope: Coroutin
     fun check(force: Boolean = true) {
         if (!force && !UpdateChecker.isDue(context)) return
         run(UpdateOperation.CHECKING, R.string.update_check_failed, quiet = !force) {
-            val info = UpdateChecker.check(context)
+            val info = UpdateChecker.check(context, currentVersion, state.value.previews)
             val asset = info?.asset
             val ready = asset != null && info.isUpdateAvailable && apk.hasCached(asset) && try {
                 apk.verifyCached(info)

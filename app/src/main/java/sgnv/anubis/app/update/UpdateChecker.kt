@@ -30,8 +30,8 @@ object UpdateChecker {
     fun setEnabled(context: Context, enabled: Boolean) =
         prefs(context).edit { putBoolean(KEY_ENABLED, enabled) }
 
-    fun isIncludePrereleases(context: Context) =
-        prefs(context).getBoolean(KEY_INCLUDE_PRERELEASES, BuildConfig.VERSION_NAME.contains('-'))
+    fun isIncludePrereleases(context: Context, versionName: String) =
+        prefs(context).getBoolean(KEY_INCLUDE_PRERELEASES, versionName.contains('-'))
 
     fun setIncludePrereleases(context: Context, enabled: Boolean) =
         prefs(context).edit { putBoolean(KEY_INCLUDE_PRERELEASES, enabled) }
@@ -44,17 +44,16 @@ object UpdateChecker {
         return elapsed !in 0 until MIN_INTERVAL_MS
     }
 
-    suspend fun check(context: Context): UpdateInfo? = withContext(Dispatchers.IO) {
-        val includePreviews = isIncludePrereleases(context)
+    suspend fun check(context: Context, currentVersion: String, includePreviews: Boolean): UpdateInfo? = withContext(Dispatchers.IO) {
         val result = if (BuildConfig.IS_NIGHTLY) {
             fetch("$API/tags/nightly") { body ->
-                body?.let { parseRelease(JSONObject(it), includePreviews = true) }
+                body?.let { parseRelease(JSONObject(it), currentVersion, includePreviews = true) }
             }
         } else {
             fetch("$API?per_page=100") { body ->
                 val list = JSONArray(body ?: "[]")
                 val candidates = (0 until list.length()).mapNotNull {
-                    parseRelease(list.getJSONObject(it), includePreviews)
+                    parseRelease(list.getJSONObject(it), currentVersion, includePreviews)
                 }
                 val newest = Comparator<UpdateInfo> { a, b ->
                     UpdateInfo.compareVersions(a.latestVersion, b.latestVersion)
@@ -76,7 +75,7 @@ object UpdateChecker {
             }
         }
 
-    private fun parseRelease(json: JSONObject, includePreviews: Boolean): UpdateInfo? {
+    private fun parseRelease(json: JSONObject, currentVersion: String, includePreviews: Boolean): UpdateInfo? {
         val tag = json.optString("tag_name")
         if (json.optBoolean("draft") || (tag == "nightly") != BuildConfig.IS_NIGHTLY) return null
         val version = if (BuildConfig.IS_NIGHTLY) null
@@ -100,7 +99,7 @@ object UpdateChecker {
 
         return UpdateInfo(
             latestVersion = latest,
-            currentVersion = if (BuildConfig.IS_NIGHTLY) "nightly ${BuildConfig.NIGHTLY_SHA}" else BuildConfig.VERSION_NAME,
+            currentVersion = currentVersion,
             releaseUrl = releaseUrl,
             asset = asset,
             releaseNotes = json.optString("body").takeUnless { json.isNull("body") }.orEmpty(),

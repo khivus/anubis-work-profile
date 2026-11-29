@@ -16,7 +16,7 @@ import javax.net.ssl.HttpsURLConnection
 internal fun <T> githubRequest(url: String, accept: String, read: (HttpsURLConnection) -> T): T {
     val connection = (URL(url).openConnection() as HttpsURLConnection).apply {
         setRequestProperty("Accept", accept)
-        setRequestProperty("User-Agent", "Anubis/${BuildConfig.VERSION_NAME}")
+        setRequestProperty("User-Agent", "Anubis")
         connectTimeout = 10_000
         readTimeout = 10_000
     }
