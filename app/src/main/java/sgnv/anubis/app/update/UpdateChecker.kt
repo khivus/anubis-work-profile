@@ -10,8 +10,7 @@ import sgnv.anubis.app.BuildConfig
 import java.net.URI
 
 object UpdateChecker {
-    private const val API = "https://api.github.com/repos/khivus/anubis/releases"
-    private const val RELEASE_PATH = "/khivus/anubis/releases/"
+    private const val API = "https://api.github.com/repos/khivus/anubis-work-profile/releases"
     private const val PREFS = "settings"
     private const val KEY_ENABLED = "update_check_enabled"
     private const val KEY_INCLUDE_PRERELEASES = "update_include_prereleases"
@@ -118,19 +117,21 @@ object UpdateChecker {
         return UpdateAsset(id, name, url, size, hash)
     }
 
-    private fun isReleaseUrl(url: String): Boolean {
-        val uri = runCatching { URI(url) }.getOrNull() ?: return false
-        return uri.scheme == "https" && uri.host.equals("github.com", ignoreCase = true) &&
-            uri.rawUserInfo == null && uri.port == -1 &&
-            uri.path?.startsWith(RELEASE_PATH, ignoreCase = true) == true
-    }
-
     fun shouldNotify(context: Context, info: UpdateInfo): Boolean {
         if (!info.isUpdateAvailable) return false
         val skipped = prefs(context).getString(KEY_SKIPPED_VERSION, null) ?: return true
         if (BuildConfig.IS_NIGHTLY) return info.latestVersion != skipped
         return UpdateInfo.compareVersions(info.latestVersion, skipped) > 0
     }
+}
+
+internal fun isReleaseUrl(url: String): Boolean {
+    val uri = runCatching { URI(url) }.getOrNull() ?: return false
+    val path = uri.path ?: return false
+    return uri.scheme == "https" && uri.host.equals("github.com", ignoreCase = true) &&
+        uri.rawUserInfo == null && uri.port == -1 &&
+        (path.startsWith("/khivus/anubis-work-profile/releases/", ignoreCase = true) ||
+            path.startsWith("/khivus/anubis/releases/", ignoreCase = true))
 }
 
 internal fun matchesUpdateApk(name: String, version: String, debug: Boolean): Boolean {

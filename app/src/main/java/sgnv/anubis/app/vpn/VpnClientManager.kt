@@ -52,7 +52,7 @@ class VpnClientManager(
      * For TOGGLE: sends toggle only if VPN is currently off.
      * For MANUAL: just opens the app.
      */
-    suspend fun startVPN(client: SelectedVpnClient): String? {
+    suspend fun startVPN(client: SelectedVpnClient, fromBackground: Boolean = false): String? {
         val knownType = client.knownType
         if (knownType != null) {
             val control = VpnClientControls.getControlForClient(client)
@@ -65,7 +65,7 @@ class VpnClientManager(
                             Log.w(TAG, controlError)
                             return controlError
                         }
-                        launchApp(client.packageName)
+                        launchApp(client.packageName, fromBackground)
                         return null
                     }
                     // Shell commands need UserService — binder freeze before us didn't.
@@ -73,7 +73,7 @@ class VpnClientManager(
                     val result = shizukuManager.execShellCommand(*cmd)
                     if (result.isFailure) {
                         Log.w(TAG, "Start failed for ${client.displayName}", result.exceptionOrNull())
-                        launchApp(client.packageName)
+                        launchApp(client.packageName, fromBackground)
                     }
                 }
                 VpnControlMode.TOGGLE -> {
@@ -85,22 +85,22 @@ class VpnClientManager(
                                 Log.w(TAG, controlError)
                                 return controlError
                             }
-                            launchApp(client.packageName)
+                            launchApp(client.packageName, fromBackground)
                             return null
                         }
                         shizukuManager.awaitUserService(500)
                         val result = shizukuManager.execShellCommand(*cmd)
                         if (result.isFailure) {
                             Log.w(TAG, "Toggle-start failed for ${client.displayName}", result.exceptionOrNull())
-                            launchApp(client.packageName)
+                            launchApp(client.packageName, fromBackground)
                         }
                     }
                 }
-                VpnControlMode.MANUAL -> launchApp(client.packageName)
+                VpnControlMode.MANUAL -> launchApp(client.packageName, fromBackground)
             }
         } else {
             // Custom / unknown client — just open it
-            launchApp(client.packageName)
+            launchApp(client.packageName, fromBackground)
         }
         return null
     }
@@ -130,7 +130,9 @@ class VpnClientManager(
         // For custom clients: caller handles via force-stop
     }
 
-    suspend fun launchApp(packageName: String) {
+    suspend fun launchApp(packageName: String) = launchApp(packageName, fromBackground = false)
+
+    private suspend fun launchApp(packageName: String, fromBackground: Boolean) {
         if (':' in packageName) {
             shizukuManager.profiles.launch(shizukuManager.profiles.identity(packageName))
             return
@@ -151,6 +153,16 @@ class VpnClientManager(
         }
         if (launchIntent != null) {
             launchIntent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            if (fromBackground) {
+                // Shortcut and widget toggles run without an Anubis window.
+                shizukuManager.awaitUserService()
+                val result = shizukuManager.execShellCommand(
+                    "am", "start", "--user", shizukuManager.profiles.ownUserId.toString(),
+                    launchIntent.toUri(Intent.URI_INTENT_SCHEME)
+                )
+                if (result.isSuccess) return
+                Log.w(TAG, "Background launch failed for $packageName", result.exceptionOrNull())
+            }
             context.startActivity(launchIntent)
         }
     }

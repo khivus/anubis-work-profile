@@ -163,12 +163,12 @@ class StealthOrchestrator(
     @Volatile var startingVpn: Boolean = false
         private set
 
-    suspend fun enable(client: SelectedVpnClient) = vpnStartMutex.withLock {
+    suspend fun enable(client: SelectedVpnClient, fromBackground: Boolean = false) = vpnStartMutex.withLock {
         startingVpn = true
-        try { enableSerialized(client) } finally { startingVpn = false }
+        try { enableSerialized(client, fromBackground) } finally { startingVpn = false }
     }
 
-    private suspend fun enableSerialized(client: SelectedVpnClient) = withContext(Dispatchers.Default) {
+    private suspend fun enableSerialized(client: SelectedVpnClient, fromBackground: Boolean) = withContext(Dispatchers.Default) {
         AppLogger.i(TAG, "enable requested, client=${client.packageName}")
         // Detached-job pattern: enableImpl runs in a process-wide scope, we wait via
         // job.join() with a hard timeout. Why: the original `withTimeoutOrNull(120s) {
@@ -182,7 +182,7 @@ class StealthOrchestrator(
         _lastError.value = null
         _state.value = StealthState.ENABLING
         val app = context.applicationContext as AnubisApp
-        val job = app.scope.launch { enableImpl(client) }
+        val job = app.scope.launch { enableImpl(client, fromBackground) }
         currentJob = job
         _cancellable.value = true
         // MANUAL mode now waits for the user to connect the VPN themselves, so the
@@ -228,7 +228,7 @@ class StealthOrchestrator(
         }
     }
 
-    private suspend fun enableImpl(client: SelectedVpnClient) {
+    private suspend fun enableImpl(client: SelectedVpnClient, fromBackground: Boolean) {
         if (!checkShizuku()) return
 
         if (shouldFreezeClientInIdle(client.packageName)) {
@@ -262,7 +262,7 @@ class StealthOrchestrator(
 
         kotlinx.coroutines.currentCoroutineContext().ensureActive()
         _progressText.value = AppText.get(R.string.text_starting_vpn)
-        val startError = vpnClientManager.startVPN(client)
+        val startError = vpnClientManager.startVPN(client, fromBackground)
         if (startError != null) {
             AppLogger.e(TAG, "VPN start command failed: ${client.packageName}; error=$startError")
             fail(startError)

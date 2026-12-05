@@ -9,7 +9,7 @@ An unofficial fork of [Anubis](https://github.com/sogonov/anubis), based on upst
 - **Shelter integration.** Launch a Shelter-frozen Work app via its Anubis shortcut. Optionally ask Shelter to freeze its auto-freeze list before VPN starts, with a configurable delay.
 - **Launcher controls.** VPN and Anubis pause shortcuts show their current state and give brief feedback after use. Add app shortcuts from a group in sequence, or use the Stealth widget with its status below the icon.
 
-Both APKs from [Releases](https://github.com/khivus/anubis/releases) install alongside the original. **Anubis Work Profile** is the optimized build for everyday use. **Anubis Work Profile (Debug)** is the diagnostic build. They have separate app settings and each needs its own Shizuku authorization.
+Both APKs from [Releases](https://github.com/khivus/anubis-work-profile/releases) install alongside the original. **Anubis Work Profile** is the optimized build for everyday use. **Anubis Work Profile (Debug)** is the diagnostic build. They have separate app settings and each needs its own Shizuku authorization.
 
 Open **Settings → App updates** to check GitHub, read the release notes, and download an update. Anubis verifies the APK before opening the Android installer. If Android asks you to allow installation from Anubis, grant permission and return to **Install update**. Release, debug, and nightly installations each require an APK signed with the same key as the installed build.
 

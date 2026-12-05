@@ -20,7 +20,7 @@
         android:supportsRtl="true"
         android:theme="@style/Theme.Anubis">
 
-        <activity android:name=".service.ControlShortcutActivity" android:taskAffinity="" android:exported="false" android:excludeFromRecents="true" android:theme="@android:style/Theme.Translucent.NoTitleBar" />
+        <activity android:name=".service.ControlShortcutActivity" android:taskAffinity="" android:exported="false" android:excludeFromRecents="true" android:theme="@android:style/Theme.NoDisplay" />
         <activity
             android:name=".ui.MainActivity"
             android:exported="true"

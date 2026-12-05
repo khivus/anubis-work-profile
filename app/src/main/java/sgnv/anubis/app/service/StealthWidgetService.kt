@@ -90,7 +90,7 @@ class StealthWidgetService : Service() {
                 // permanently stuck in an intermediate state if something hangs.
                 withTimeoutOrNull(TOTAL_TOGGLE_TIMEOUT_MS + AppSettings.shelterFreezeDelayMillis(this@StealthWidgetService) + 10_000L) {
                     if (willBeActive) {
-                        orchestrator.enable(client)
+                        orchestrator.enable(client, fromBackground = true)
                         // join() ensures any in-flight updateAllWidgets() inside
                         // progressJob completes before we overwrite with final state.
                         progressJob.cancel()
