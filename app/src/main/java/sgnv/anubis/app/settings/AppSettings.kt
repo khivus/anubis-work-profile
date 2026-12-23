@@ -17,6 +17,7 @@ object AppSettings {
     const val KEY_BACKGROUND_MONITORING = "background_monitoring"
     const val KEY_FREEZE_ON_BOOT = "freeze_on_boot"
     const val KEY_LAUNCHER_SAFE_MODE = "launcher_safe_mode"
+    const val KEY_SHOW_SHORTCUT_PROFILE = "show_shortcut_profile"
     const val KEY_PAUSED = "paused"
     const val KEY_SHELTER_FREEZE_BEFORE_VPN = "shelter_freeze_before_vpn"
     const val KEY_SHELTER_FREEZE_DELAY = "shelter_freeze_delay_seconds"

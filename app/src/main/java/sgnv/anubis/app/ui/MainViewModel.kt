@@ -125,6 +125,17 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
 
     // Exposes issue #31 behavior to Compose settings UI.
     
+    private fun readShortcutProfileSetting() =
+        AppSettings.prefs(app).getBoolean(AppSettings.KEY_SHOW_SHORTCUT_PROFILE, false)
+
+    private val _showShortcutProfile = MutableStateFlow(readShortcutProfileSetting())
+    val showShortcutProfile: StateFlow<Boolean> = _showShortcutProfile
+
+    fun setShowShortcutProfile(enabled: Boolean) {
+        AppSettings.prefs(app).edit { putBoolean(AppSettings.KEY_SHOW_SHORTCUT_PROFILE, enabled) }
+        _showShortcutProfile.value = enabled
+    }
+
     private val _launcherSafeMode = MutableStateFlow(false)
     val launcherSafeMode: StateFlow<Boolean> = _launcherSafeMode
 
@@ -157,7 +168,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         // VpnClientManager is started in AnubisApp.onCreate — don't re-register here.
         refreshVpnClients()
         loadSelectedClient()
-        viewModelScope.launch(Dispatchers.IO) { AppShortcuts.observe(app, installedApps) }
+        viewModelScope.launch(Dispatchers.IO) { AppShortcuts.observe(app, installedApps, showShortcutProfile) }
         loadInstalledApps()
         viewModelScope.launch { frozenVersion.collect { refreshInstalledAppsSync() } }
         loadGroupedApps()
@@ -347,7 +358,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
             if (!sm.isRequestPinShortcutSupported) return@launch
 
             val group = repository.getAppGroup(packageName)
-            val label = installedApps.value.find { it.key == packageName }?.shortcutLabel
+            val label = installedApps.value.find { it.key == packageName }?.shortcutLabel(showShortcutProfile.value)
                 ?: packageName.substringAfterLast(':')
 
             val icon = try {
@@ -803,6 +814,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
 
                     loadInstalledApps()
                     loadGroupedApps()
+                    _showShortcutProfile.value = readShortcutProfileSetting()
                     loadLauncherSafeMode()
                     loadSelectedClient()
                 }

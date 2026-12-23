@@ -41,6 +41,7 @@ class BackupRepository(
             backgroundMonitoring = prefs.optBooleanOrNull(AppSettings.KEY_BACKGROUND_MONITORING),
             freezeOnBoot = prefs.optBooleanOrNull(AppSettings.KEY_FREEZE_ON_BOOT),
             launcherSafeMode = prefs.optBooleanOrNull(AppSettings.KEY_LAUNCHER_SAFE_MODE),
+            showShortcutProfile = prefs.optBooleanOrNull(AppSettings.KEY_SHOW_SHORTCUT_PROFILE),
         )
 
         val backup = AppConfigBackup(
@@ -118,6 +119,10 @@ class BackupRepository(
             }
             settings.launcherSafeMode?.let {
                 putBoolean(AppSettings.KEY_LAUNCHER_SAFE_MODE, it)
+                applied++
+            }
+            settings.showShortcutProfile?.let {
+                putBoolean(AppSettings.KEY_SHOW_SHORTCUT_PROFILE, it)
                 applied++
             }
         }

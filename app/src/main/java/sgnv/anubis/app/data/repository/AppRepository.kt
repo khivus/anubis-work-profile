@@ -11,6 +11,7 @@ import sgnv.anubis.app.data.DefaultRestrictedApps
 import sgnv.anubis.app.data.db.ManagedAppDao
 import sgnv.anubis.app.data.model.*
 import sgnv.anubis.app.policy.FreezeSafetyPolicy
+import sgnv.anubis.app.i18n.ProfileLabels
 
 class AppRepository(private val dao: ManagedAppDao, private val context: Context) {
     val profileSnapshot = kotlinx.coroutines.flow.MutableStateFlow<List<AndroidProfile>>(emptyList())
@@ -77,6 +78,9 @@ class AppRepository(private val dao: ManagedAppDao, private val context: Context
             listOf(AndroidProfile(own.userId, own.serial, "User ${own.userId}", "", ProfileState.ACTIVE))
         }
         profileSnapshot.value = profiles
+        val shortcutNames = ProfileLabels.shortcutNames(profiles.associate { profile ->
+            profile.userId to ProfileLabels.label(profile, access.ownUserId).ifBlank { profile.userId.toString() }
+        })
         profiles.forEach { profile ->
             val applications = try {
                 if (shizuku.isAvailable() && shizuku.hasPermission()) access.applications(profile)
@@ -91,8 +95,7 @@ class AppRepository(private val dao: ManagedAppDao, private val context: Context
                 result += InstalledAppInfo(info.packageName,
                     runCatching { info.loadLabel(pm).toString() }.getOrDefault(info.packageName),
                     info.flags and ApplicationInfo.FLAG_SYSTEM != 0, managed[id.key]?.group,
-                    !info.enabled, id, "${sgnv.anubis.app.i18n.ProfileLabels.label(profile, access.ownUserId)} · ${profile.userId}",
-                    isWorkProfile = profile.type.contains("MANAGED"))
+                    !info.enabled, id, shortcutNames.getValue(profile.userId))
             }
         }
         result.sortedWith(compareBy({ it.label.lowercase() }, { it.identity.userId }))

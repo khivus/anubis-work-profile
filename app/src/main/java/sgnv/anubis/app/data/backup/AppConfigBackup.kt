@@ -28,6 +28,7 @@ data class BackupSettings(
     val backgroundMonitoring: Boolean? = null,
     val freezeOnBoot: Boolean? = null,
     val launcherSafeMode: Boolean? = null,
+    val showShortcutProfile: Boolean? = null,
 )
 
 sealed class ParseResult {
@@ -48,6 +49,7 @@ object AppConfigBackupSerializer {
     private const val SETTING_BACKGROUND_MONITORING = "background_monitoring"
     private const val SETTING_FREEZE_ON_BOOT = "freeze_on_boot"
     private const val SETTING_LAUNCHER_SAFE_MODE = "launcher_safe_mode"
+    private const val SETTING_SHOW_SHORTCUT_PROFILE = "show_shortcut_profile"
 
     fun toJson(backup: AppConfigBackup): String {
         val root = JSONObject()
@@ -60,6 +62,7 @@ object AppConfigBackupSerializer {
         backup.settings.backgroundMonitoring?.let { settings.put(SETTING_BACKGROUND_MONITORING, it) }
         backup.settings.freezeOnBoot?.let { settings.put(SETTING_FREEZE_ON_BOOT, it) }
         backup.settings.launcherSafeMode?.let { settings.put(SETTING_LAUNCHER_SAFE_MODE, it) }
+        backup.settings.showShortcutProfile?.let { settings.put(SETTING_SHOW_SHORTCUT_PROFILE, it) }
         root.put(KEY_SETTINGS, settings)
 
         val groups = JSONObject()
@@ -95,6 +98,7 @@ object AppConfigBackupSerializer {
             backgroundMonitoring = settingsObj.optBooleanOrNull(SETTING_BACKGROUND_MONITORING),
             freezeOnBoot = settingsObj.optBooleanOrNull(SETTING_FREEZE_ON_BOOT),
             launcherSafeMode = settingsObj.optBooleanOrNull(SETTING_LAUNCHER_SAFE_MODE),
+            showShortcutProfile = settingsObj.optBooleanOrNull(SETTING_SHOW_SHORTCUT_PROFILE),
         )
 
         val groups = mutableMapOf<AppGroup, List<String>>()

@@ -7,20 +7,19 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.distinctUntilChanged
-import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.combine
 import sgnv.anubis.app.data.model.InstalledAppInfo
 import sgnv.anubis.app.util.AppLogger
 
 internal object AppShortcuts {
     fun id(key: String) = "stealth_$key"
 
-    fun workLabels(apps: List<InstalledAppInfo>) = apps.asSequence()
-        .filter { it.isWorkProfile }
-        .associate { id(it.key) to it.shortcutLabel }
+    fun labels(apps: List<InstalledAppInfo>, showProfile: Boolean) =
+        apps.associate { id(it.key) to it.shortcutLabel(showProfile) }
 
-    suspend fun observe(context: Context, apps: Flow<List<InstalledAppInfo>>) {
+    suspend fun observe(context: Context, apps: Flow<List<InstalledAppInfo>>, showProfile: Flow<Boolean>) {
         val manager = context.getSystemService(ShortcutManager::class.java) ?: return
-        apps.map(::workLabels).distinctUntilChanged().collectLatest { labels ->
+        combine(apps, showProfile, ::labels).distinctUntilChanged().collectLatest { labels ->
             if (labels.isEmpty()) return@collectLatest
             while (true) {
                 try {

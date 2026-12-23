@@ -8,8 +8,10 @@ data class InstalledAppInfo(
     val isDisabled: Boolean = false,
     val identity: AppIdentity,
     val profileName: String,
-    val isWorkProfile: Boolean
 ) {
     val key: String get() = identity.key
-    val shortcutLabel: String get() = if (isWorkProfile) label.ifBlank { packageName } else "$label · $profileName"
+    fun shortcutLabel(showProfile: Boolean): String {
+        val name = label.ifBlank { packageName }
+        return if (showProfile) "$name · $profileName" else name
+    }
 }

@@ -7,6 +7,8 @@ import android.net.Uri
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.selection.toggleable
+import androidx.compose.ui.semantics.Role
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -112,6 +114,22 @@ fun SettingsScreen(
         }
         Spacer(Modifier.height(24.dp))
         Text(stringResource(R.string.control_shortcuts), style = typography.titleMedium, fontWeight = FontWeight.Bold)
+        val showProfile by viewModel.showShortcutProfile.collectAsState()
+        Row(
+            modifier = Modifier.fillMaxWidth().toggleable(
+                value = showProfile,
+                role = Role.Switch,
+                onValueChange = viewModel::setShowShortcutProfile
+            ).padding(vertical = 8.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Column(Modifier.weight(1f).padding(end = 12.dp)) {
+                Text(stringResource(R.string.show_shortcut_profile), style = typography.titleMedium)
+                Text(stringResource(R.string.show_shortcut_profile_hint),
+                    style = typography.bodySmall, color = colorScheme.onSurfaceVariant)
+            }
+            androidx.compose.material3.Switch(checked = showProfile, onCheckedChange = null)
+        }
         listOf(
             "vpn" to R.string.control_vpn,
             "pause" to R.string.control_pause

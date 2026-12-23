@@ -170,6 +170,8 @@
     <string name="work_profile_disabled_restricted">Выключено: Anubis не защищает рабочие приложения от VPN — заморозка по отдельности запрещена. Включите этот переключатель для приостановки всего профиля. Просмотр и запуск приложений доступны.</string>
     <string name="work_profile_disabled">Выключено: Anubis не приостанавливает весь рабочий профиль при включении VPN.</string>
     <string name="shelter_launch_failed">Shelter не открыл приложение. Проверьте разрешения Shelter и его настройки запуска, затем повторите.</string>
+    <string name="show_shortcut_profile">Показывать профиль в названиях ярлыков</string>
+    <string name="show_shortcut_profile_hint">Настройка применяется к новым и уже созданным ярлыкам приложений.</string>
     <string name="control_shortcuts">Ярлыки на рабочем столе</string>
     <string name="control_vpn">Переключить VPN</string>
     <string name="control_pause">Пауза / запуск Anubis</string>

@@ -10,6 +10,11 @@ object ProfileLabels {
         sgnv.anubis.app.data.model.ProfileState.PAUSED -> R.string.profile_state_paused
         sgnv.anubis.app.data.model.ProfileState.UNAVAILABLE -> R.string.profile_state_unavailable
     })
+    internal fun shortcutNames(names: Map<Int, String>): Map<Int, String> {
+        val counts = names.values.groupingBy { it }.eachCount()
+        return names.mapValues { (id, name) -> if (counts[name] == 1) name else "$name · $id" }
+    }
+
     fun label(profile: AndroidProfile, ownId: Int): String = when {
         profile.userId == ownId -> AppText.get(R.string.profile_main)
         profile.type.contains("MANAGED") -> AppText.get(R.string.profile_work)
