@@ -91,7 +91,8 @@ class AppRepository(private val dao: ManagedAppDao, private val context: Context
                 result += InstalledAppInfo(info.packageName,
                     runCatching { info.loadLabel(pm).toString() }.getOrDefault(info.packageName),
                     info.flags and ApplicationInfo.FLAG_SYSTEM != 0, managed[id.key]?.group,
-                    !info.enabled, id, "${sgnv.anubis.app.i18n.ProfileLabels.label(profile, access.ownUserId)} · ${profile.userId}")
+                    !info.enabled, id, "${sgnv.anubis.app.i18n.ProfileLabels.label(profile, access.ownUserId)} · ${profile.userId}",
+                    isWorkProfile = profile.type.contains("MANAGED"))
             }
         }
         result.sortedWith(compareBy({ it.label.lowercase() }, { it.identity.userId }))

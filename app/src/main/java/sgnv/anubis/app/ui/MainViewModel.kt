@@ -16,6 +16,7 @@ import sgnv.anubis.app.data.model.AppGroup
 import sgnv.anubis.app.data.model.InstalledAppInfo
 import sgnv.anubis.app.data.model.ManagedApp
 import sgnv.anubis.app.data.model.NetworkInfo
+import sgnv.anubis.app.service.AppShortcuts
 import sgnv.anubis.app.service.StealthState
 import sgnv.anubis.app.service.StealthVpnService
 import sgnv.anubis.app.service.VpnMonitorService
@@ -156,6 +157,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         // VpnClientManager is started in AnubisApp.onCreate — don't re-register here.
         refreshVpnClients()
         loadSelectedClient()
+        viewModelScope.launch(Dispatchers.IO) { AppShortcuts.observe(app, installedApps) }
         loadInstalledApps()
         viewModelScope.launch { frozenVersion.collect { refreshInstalledAppsSync() } }
         loadGroupedApps()
@@ -345,9 +347,8 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
             if (!sm.isRequestPinShortcutSupported) return@launch
 
             val group = repository.getAppGroup(packageName)
-            val label = try {
-                appLabel(packageName)
-            } catch (e: Exception) { packageName }
+            val label = installedApps.value.find { it.key == packageName }?.shortcutLabel
+                ?: packageName.substringAfterLast(':')
 
             val icon = try {
                 buildShortcutIcon(pm, sm, packageName)
@@ -361,7 +362,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                 putExtra("group", group?.name ?: AppGroup.LAUNCH_VPN.name)
             }
 
-            val shortcutInfo = ShortcutInfo.Builder(app, "stealth_$packageName")
+            val shortcutInfo = ShortcutInfo.Builder(app, AppShortcuts.id(packageName))
                 .setShortLabel(label)
                 .setLongLabel("$label (Stealth)")
                 .setIcon(icon)
