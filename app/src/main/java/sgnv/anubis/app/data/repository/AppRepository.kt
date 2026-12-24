@@ -78,9 +78,7 @@ class AppRepository(private val dao: ManagedAppDao, private val context: Context
             listOf(AndroidProfile(own.userId, own.serial, "User ${own.userId}", "", ProfileState.ACTIVE))
         }
         profileSnapshot.value = profiles
-        val shortcutNames = ProfileLabels.shortcutNames(profiles.associate { profile ->
-            profile.userId to ProfileLabels.label(profile, access.ownUserId).ifBlank { profile.userId.toString() }
-        })
+        val shortcutNames = ProfileLabels.shortcutNames(profiles, access.ownUserId)
         profiles.forEach { profile ->
             val applications = try {
                 if (shizuku.isAvailable() && shizuku.hasPermission()) access.applications(profile)

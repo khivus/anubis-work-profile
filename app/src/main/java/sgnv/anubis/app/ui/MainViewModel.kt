@@ -169,8 +169,11 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         refreshVpnClients()
         loadSelectedClient()
         viewModelScope.launch(Dispatchers.IO) { AppShortcuts.observe(app, installedApps, showShortcutProfile) }
-        loadInstalledApps()
-        viewModelScope.launch { frozenVersion.collect { refreshInstalledAppsSync() } }
+        // The initial app scan can run before Shizuku exposes the work profile.
+        viewModelScope.launch {
+            kotlinx.coroutines.flow.combine(frozenVersion, shizukuStatus) { version, status -> version to status }
+                .collect { refreshInstalledAppsSync() }
+        }
         loadGroupedApps()
         scheduleAutoFreeze()
         observeVpnState()

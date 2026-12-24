@@ -1,6 +1,9 @@
 package sgnv.anubis.app.service
 
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
+import sgnv.anubis.app.data.model.AndroidProfile
+import sgnv.anubis.app.data.model.ProfileState
 import sgnv.anubis.app.i18n.ProfileLabels
 import org.junit.Test
 import sgnv.anubis.app.data.model.AppIdentity
@@ -24,6 +27,38 @@ class AppShortcutsTest {
             "stealth_0:0:example.mail" to "Mail · Pro · Основной"
         ), AppShortcuts.labels(apps, true))
         assertEquals(plain, AppShortcuts.labels(apps, false))
+    }
+
+    private val profile = AndroidProfile(13, 42, "Office", "MANAGED", ProfileState.PAUSED)
+    private val names = mapOf(13 to "Рабочий")
+
+    @Test fun hiddenWorkPinUsesItsOwnPackageEvenWhenOnlyMainIsListed() {
+        val targets = AppShortcuts.Targets(AppShortcuts.labels(listOf(personal), false), listOf(profile), false)
+        val pin = AppShortcuts.id(work.key)
+        assertEquals("Office Mail", targets.resolve(pin, "Mail · Work · 13", names) {
+            assertEquals(work.identity, it)
+            "Office Mail"
+        })
+        assertEquals("Mail · Pro", targets.resolve(AppShortcuts.id(personal.key), "", names) {
+            error("Visible app should use the scan")
+        })
+    }
+
+    @Test fun unavailableWorkPackageCanBeRelabeledInBothDirections() {
+        val off = AppShortcuts.Targets(emptyMap(), listOf(profile), false)
+        val on = off.copy(showProfile = true)
+        val pin = AppShortcuts.id(work.key)
+        assertEquals("Mail · Pro", off.resolve(pin, "Mail · Pro · Work · 13", names) { null })
+        assertEquals("Mail · Pro · Рабочий", on.resolve(pin, "Mail · Pro", names) { null })
+        assertEquals("Mail · Pro · Рабочий", on.resolve(pin, "Mail · Pro · Рабочий", names) { work.packageName })
+        assertEquals("Mail · Pro", off.resolve(pin, "Mail · Pro · Рабочий", names) { null })
+    }
+
+    @Test fun unknownOrReusedProfileAndControlPinsAreSkipped() {
+        val targets = AppShortcuts.Targets(emptyMap(), listOf(profile), true)
+        for (id in listOf("stealth_13:41:example.mail", "stealth_14:42:example.mail", "control_pause", "stealth_bad")) {
+            assertNull(targets.resolve(id, "Mail", names) { error("Invalid target") })
+        }
     }
 
     @Test fun onlyDuplicateProfileNamesNeedIds() {
